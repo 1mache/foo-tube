@@ -1,213 +1,285 @@
 # FooTube: Project Spec
 
-> **Claude Code: read this whole file before doing anything.** The rules in "How we work" apply to every step and override any default habits.
+> **Claude Code: read this whole file before doing anything.** The rules in "How we work" apply to every step and override any default habits. Vocabulary follows [CONTEXT.md](CONTEXT.md); decisions with lasting weight live in [docs/adr/](docs/adr/).
 
-FooTube is a personal, ad-free Android video player. It plays videos, music and podcasts from a public video platform, with a familiar video-app UI, local playlists and history, and subscriptions synced from the user's Google account. It is a private learning and portfolio project. It is **not** distributed as an app.
-
-The name "FooTube" is a placeholder and can be renamed later.
+FooTube is a personal, ad-free Android player for Videos, music and podcasts from a public video platform, with a familiar video-app UI, a local library, and Subscriptions mirrored from the user's platform account. It is a private learning and portfolio project. It is **not** distributed as an app. "FooTube" is a placeholder display name.
 
 ---
 
-## 1. Goals and non-goals
+## Problem Statement
 
-### Goals
-- Watch videos with no ads, in a fast, smooth, familiar UI.
-- Search, browse a home feed, open channels, view video details.
-- Background audio playback for music and podcasts, with lock-screen and notification controls.
-- A draggable mini-player that keeps playing while browsing.
-- Local library: watch history, playlists, "Watch later".
-- Subscriptions imported from the user's Google account and refreshed automatically when the app opens.
-- Clean, readable, tested code that the developer understands line by line.
+The official app shows ads, pushes Shorts and recommendations, and stops audio when the screen turns off unless you pay. The developer wants to watch their Subscriptions, listen to music and podcasts in the background, and keep their own Playlists, without ads or distractions. They also want a real Android project they understand line by line, to learn modern Android development.
 
-### Non-goals
-- Uploading videos, commenting, liking, or any write action on the platform.
-- Publishing an APK, a Play Store listing, or any download link.
-- Using the platform's name, logo, icons or other branding anywhere in the app or repo.
-- Hand-written networking, TLS or video decoding. We use well-tested libraries.
+## Solution
+
+A single-activity Compose app that pulls Video data through NewPipe Extractor and plays it with Media3. Home shows the Feed: the latest Videos from all Subscriptions. Search, Channels and Remote playlists work without an account. Playback keeps going in the background with notification and lock-screen controls. History, Resume positions, Playlists and Watch later are stored on the device. Subscriptions can be made in the app, loaded from a Takeout import, or mirrored from the user's platform account on every app open. Shorts never appear anywhere.
 
 ---
 
-## 2. Tech stack
+## User Stories
+
+### Playback
+1. As a viewer, I want to tap a Video and have it start playing, so that I can watch without ads.
+2. As a viewer, I want play/pause and seek controls on the player, so that I can control what I watch.
+3. As a listener, I want audio to keep playing with the screen off, so that I can listen to music and podcasts like any music app.
+4. As a listener, I want notification and lock-screen controls (play/pause, next/previous, title, Channel, artwork), so that I can control playback without opening the app.
+5. As a viewer, I want to press back on the watch screen and keep listening while I browse, so that browsing doesn't interrupt playback.
+6. As a viewer, I want to tap the media notification to return to the watch screen of the current Video, so that I can get back to it after browsing.
+7. As a viewer, I want to choose a quality for the current Video, so that I can trade picture for data.
+8. As a viewer, I want to change playback speed, so that I can get through podcasts and lectures faster.
+9. As a listener, I want an audio-only toggle that fetches only the audio Stream, so that I save data on music and podcasts.
+10. As a viewer, I want the best available Stream picked automatically from my preferences, so that I don't choose quality every time.
+11. As a viewer, I want the next lower resolution when my preferred one is missing, so that playback still starts.
+12. As a viewer, I want a clear message when a Video is unavailable, age-restricted, or the network fails, so that I know why it won't play.
+13. As a viewer, I want Livestreams to play, so that I can watch live content from my Channels.
+
+### Watch screen
+14. As a viewer, I want the title, Channel row, view count, upload date and an expandable description under the player, so that I know what I'm watching.
+15. As a viewer, I want related Videos listed under the description, so that I can keep watching.
+16. As a viewer, I want to tap the Channel row to open the Channel, so that I can explore its Videos.
+
+### Search
+17. As a viewer, I want to search the platform, so that I can find any Video.
+18. As a viewer, I want search suggestions as I type, so that I can search faster.
+19. As a viewer, I want more results to load as I scroll, so that I'm not limited to the first page.
+20. As a viewer, I want clear loading, empty and error states with retry, so that I always know what's going on.
+21. As a viewer, I want Video cards showing thumbnail, duration badge, title, Channel, views and age, so that I can pick what to watch at a glance.
+
+### Navigation
+22. As a user, I want bottom navigation with Home, Subscriptions and Library, plus search in the top bar, so that every main area is one tap away.
+23. As a user, I want back from any tab to go to Home and back from Home to exit, so that back behaves predictably.
+24. As a user, I want a dark theme by default with a light option, so that the app is comfortable at night.
+
+### Channels and Remote playlists
+25. As a viewer, I want a Channel screen with avatar, name, subscriber count, and tabs for Videos and Playlists, so that I can browse a Channel.
+26. As a viewer, I want to open a Remote playlist and "Play all", so that I can listen to an album or series in order.
+27. As a viewer, I want a Subscribe/Unsubscribe button on the Channel screen, so that I can follow Channels from inside the app.
+
+### Feed and Subscriptions
+28. As a subscriber, I want Home to show the Feed (the newest Videos from all my Subscriptions, newest first), so that I see new uploads without recommendations.
+29. As a subscriber, I want the Feed to load fast, even with many Subscriptions, so that opening the app feels instant.
+30. As a subscriber, I want the last Feed to show from cache when I'm offline, so that I still have something to browse.
+31. As a subscriber, I want pull-to-refresh on the Feed, so that I can check for new uploads on demand.
+32. As a subscriber, I want Livestreams in the Feed marked with a "LIVE" badge, so that I can spot them.
+33. As a subscriber, I want Videos I've Watched to be marked in the Feed, so that I can skip them.
+34. As a subscriber, I want the Subscriptions tab to list my Channels, so that I can open any of them.
+35. As a user, I never want to see a Short anywhere (Feed, search, Channels, related), so that the app stays free of short-form content.
+
+### Library
+36. As a viewer, I want a History of the Videos I played, so that I can find them again.
+37. As a viewer, I want a Video to enter History only after 5 seconds of playback, so that accidental taps don't clutter it.
+38. As a viewer, I want playback to resume where I left off, so that I can finish long Videos and podcasts across sessions.
+39. As a viewer, I want a Video I played past 90% to count as Watched and start from the beginning next time, so that finished Videos don't resume at the credits.
+40. As a listener, I want audio-only plays to count in History the same as video plays, so that podcasts are tracked too.
+41. As a viewer, I want to clear History, so that I can start fresh.
+42. As a viewer, I want to create, rename, delete and reorder Playlists, so that I can organize Videos my way.
+43. As a viewer, I want to add and remove Videos in a Playlist, so that I can curate it.
+44. As a viewer, I want a Watch later Playlist ready on first launch with a one-tap "Save to Watch later" on Video cards, so that I can save Videos quickly.
+45. As a viewer, I want Watch later to behave like any other Playlist (renamable, deletable), so that it doesn't have special rules.
+46. As a viewer, I want "Save to playlist…" when Watch later no longer exists, so that saving still works.
+47. As a user, I want my library to survive app restarts, so that nothing gets lost.
+
+### Queue
+48. As a listener, I want "Play next" and "Add to queue", so that I can line up what comes next.
+49. As a listener, I want to play a whole Playlist with shuffle and repeat, so that I can use the app as a music player.
+50. As a listener, I want a Playlist to keep playing in the background with the screen off, so that I can listen for hours.
+
+### Takeout import
+51. As a new user, I want to import Subscriptions, Playlists and Watch later from a Takeout export without signing in, so that I keep my data without giving the app account access.
+52. As a user, I want imported Subscriptions to be Local subscriptions, so that a later Account sync doesn't delete them.
+
+### Account sync
+53. As an account holder, I want to sign in with Google with read-only access, so that the app can read my Subscriptions and Playlists.
+54. As an account holder, I want Account sync on every app open to make my Account subscriptions match my account, so that subscribing or unsubscribing on the platform shows up in the app.
+55. As an account holder, I want a Channel I subscribed to in the app (and not on my account) to survive Account sync, so that my in-app Subscribe taps are never lost.
+56. As an account holder, I want to know that an Account subscription I unsubscribe from in the app comes back on the next app open (until write access exists), so that the behavior doesn't surprise me.
+57. As an account holder, I want my account's Playlists brought in the first time Account sync sees each one, and left alone afterwards, so that my local edits to them stick.
+58. As an account holder, I want a new Playlist I create on the platform to appear on the next app open, so that I don't have to import it by hand.
+59. As an account holder, I want a sign-in screen on every app open while my account access is expired, so that sync doesn't silently stop.
+60. As an account holder, I want a "Disconnect account" action that clears tokens and stops the prompts, so that I can use the app purely locally.
+61. As an account holder, I want sync failures (network, quota) to never block the app, so that local Subscriptions and the Feed still work.
+
+### Settings and polish
+62. As a user, I want separate default qualities for Wi-Fi and mobile data, and a data-saver switch, so that I control data use.
+63. As a user, I want a theme setting, so that I can pick light or dark.
+64. As a user, I want friendly error messages with retry buttons and a clear offline state everywhere, so that failures are recoverable.
+65. As a user, I want smooth scrolling in release builds, so that the app feels as fast as the official one.
+
+### Bonus (last)
+66. As a viewer, I want to drag the player down into a mini-player above the bottom navigation, tap to expand, swipe to dismiss, so that I can browse while watching.
+67. As a viewer, I want picture-in-picture when I leave the app during video playback, so that I can keep watching over other apps.
+
+---
+
+## Implementation Decisions
+
+### Stack
 
 | Area | Choice |
 |---|---|
-| Language | Kotlin, coroutines and Flow for async work |
-| Build | **Gradle** with Kotlin DSL (`build.gradle.kts`), version catalog (`gradle/libs.versions.toml`), Gradle wrapper committed |
+| Language | Kotlin, coroutines and Flow |
+| Build | Gradle Kotlin DSL, version catalog, wrapper committed. Every version pinned, no `+` |
 | UI | Jetpack Compose, Material 3, Navigation Compose |
-| Architecture | Single-activity, MVVM: Compose screen → ViewModel (StateFlow of UI state) → Repository → data source |
-| Dependency injection | Hilt |
-| Playback | AndroidX Media3: ExoPlayer, `MediaSessionService` for background play and media notification |
-| Stream extraction | NewPipe Extractor (via JitPack), wrapped behind our own interfaces |
-| Networking | OkHttp (also used as NewPipe Extractor's `Downloader`) |
-| Local storage | Room (history, playlists, subscriptions cache), DataStore (settings) |
+| Architecture | Single activity, MVVM: Compose screen → ViewModel (StateFlow of UI state) → Repository → data source |
+| DI | Hilt |
+| Playback | AndroidX Media3: ExoPlayer, `MediaSessionService` |
+| Extraction | NewPipe Extractor (JitPack), pinned to a release tag, behind our own interfaces |
+| Networking | OkHttp (also NewPipe Extractor's `Downloader`) |
+| Storage | Room (History, Playlists, Subscriptions, Feed cache), DataStore (settings, sync state) |
 | Images | Coil (Compose) |
-| Account sync | Credential Manager / Google Sign-In for OAuth, YouTube Data API v3 (`subscriptions.list`, `mine=true`, read-only scope) |
-| Tests | JUnit, kotlinx-coroutines-test, Turbine (Flow), MockK, OkHttp MockWebServer, Robolectric, Compose UI test |
+| Account | Credential Manager for sign-in, Google Identity `AuthorizationClient` for the read-only platform scope, platform Data API v3 |
+| Tests | JUnit, kotlinx-coroutines-test, Turbine, MockK, OkHttp MockWebServer, Robolectric, Compose UI test |
 
-Notes:
-- Use the latest stable versions and pin every version in the version catalog. No dynamic versions (`+`).
-- NewPipe Extractor needs core library desugaring enabled (`coreLibraryDesugaring`).
-- Min SDK 26, target the latest stable SDK.
-- License: **GPL-3.0**, because NewPipe Extractor is GPL. Add a `LICENSE` file and a short educational-use disclaimer in `README.md`.
-- Secrets (OAuth client ID, API key) live in `local.properties`, read via Gradle into `BuildConfig`. `local.properties` must be in `.gitignore`. Never commit secrets.
+- Min SDK 26, target latest stable. Core library desugaring on (NewPipe Extractor needs it).
+- License GPL-3.0 (NewPipe Extractor is GPL). `LICENSE` plus an educational-use disclaimer in `README.md`.
+- Secrets (OAuth client ID) live in `local.properties`, read into `BuildConfig`. `local.properties` is gitignored. Never commit secrets.
+- `applicationId` and root package are neutral (e.g. `dev.mache.player`), independent of the display name, so a rename only touches one string resource.
+
+### Package layout
+A single `app` module, organized by package: `data` (extractor wrapper, local Room, remote account API, repositories), `domain` (plain Kotlin models and pure logic, no Android imports), `playback` (service, player controller, queue), `ui` (theme, shared components, one package per screen), `di` (Hilt modules).
+
+### Boundaries
+- Our own source interfaces (`VideoSource`, `SearchSource`, and similar ones for Channels and the Feed) sit between the app and NewPipe Extractor. Nothing outside the extractor package imports NewPipe types. NewPipe errors map to our own: unavailable, age-restricted, network, unknown.
+- The account API client is the only code that talks to the Data API.
+
+### Domain logic (pure, test-first)
+- **Stream selection:** given Streams and a preference (max resolution, data saver, audio-only), pick the best video Stream and best audio Stream. Preferred resolution missing → next lower. Audio-only → no video Stream. Empty list → a clear error.
+- **Shorts filter:** applied in the extractor wrapper, so no source ever returns a Short. Detection method (duration, URL, or extractor flag) to be verified in step 1, since RSS feed entries may not flag Shorts.
+- **History rules:** entry after 5 s of playback; Resume position saved on pause, on exit and every 10 s; Watched at ≥ 90%, after which the Resume position resets to 0; audio-only counts.
+- **Queue:** play next, add to queue, play Playlist, shuffle, repeat.
+- **Account sync reconcile (ADR 0001):** input = the account's subscription list plus local Subscriptions with their kind; output = the changes to apply. Account Channels missing locally → add as Account subscriptions. Account subscriptions no longer on the account → remove. Local subscriptions also on the account → become Account subscriptions. Local subscriptions never removed. Account Playlists whose ID was never seen → imported as local Playlists; already-seen IDs are never touched again.
+- **Sign-in prompt rule:** account access expired and not disconnected → show the sign-in screen on this app open. Disconnected → never prompt.
+
+### Schema notes
+- Subscription carries its kind: Account subscription or Local subscription.
+- Sync state remembers which account Playlist IDs have already been imported.
+- Feed cache stores Feed entries per Channel with fetch time.
+- Watch later is an ordinary Playlist row, created on first launch if no Takeout import brought one.
+
+### Feed
+- Built from each Subscription's RSS feed through NewPipe Extractor's feed extractor. Full extraction only when a Channel or Video is opened. Feed cards may lack duration and view count; accepted.
+- Fetched in parallel with a concurrency limit, cached in Room, refreshed on app open and on pull-to-refresh.
+
+### Account sync
+- Runs on every app open. No interval rule: `subscriptions.list` costs 1 quota unit per page of 50 against a 10,000/day default.
+- Read-only scope for now. A later write scope will send subscribe/unsubscribe to the account; then the Account/Local distinction can be retired (ADR 0001).
+- Failure (network, quota) → log, keep local data, never block. Expired access → sign-in prompt rule above.
+- The Data API returns nothing for the account's Watch Later or watch history (since 2016), so Watch later comes only from Takeout import.
+
+### Takeout import
+- Reads Subscriptions, Playlists and Watch later from the export. History is not imported. Imported Subscriptions are Local subscriptions. Exact file format to be verified in that step.
+
+### Navigation and playback UI
+- Back from the watch screen leaves playback running. The service's session activity intent reopens the watch screen from the notification. No in-app now-playing bar until the bonus mini-player.
 
 ---
 
-## 3. How we work (rules for Claude Code)
+## Testing Decisions
 
-### 3.1 Test-driven development, strictly
-Every step follows this order. Do not skip or reorder.
+### What a good test is
+- Tests check external behavior through the highest seam available: a ViewModel's emitted UI state, a repository's results, a pure function's output. They never check private calls or internal structure.
+- Tests come from this spec's user stories and step criteria, not from implementation code.
 
-1. **Write tests first, from this spec.** Tests are derived from the step's acceptance criteria, not from implementation code. Do not read or write the implementation while writing tests.
-2. **Add only the minimum stubs needed for the tests to compile**: interfaces, data classes, and functions that `TODO()` or return a dummy value. No real logic.
-3. **Build and run the tests. They must fail.** Show the failing output. A test that passes before the implementation exists is a bad test and must be fixed.
-4. **Stop and show me the tests.** I review them before any implementation is written.
-5. **Implement** the smallest amount of code that makes the tests pass.
-6. **Build and run all tests again.** Everything must pass, including earlier steps.
-7. **Stop for manual testing.** Tell me exactly what to try on the device and what I should see.
+### Seams
+1. **ViewModels** with fake sources and fake repositories: state transitions (idle → loading → results / empty / error, pagination appends).
+2. **Pure domain logic** (Stream selection, Shorts filter, History rules, queue, sync reconcile, prompt rule): plain JVM tests, no mocks needed.
+3. **Repositories and DAOs** against in-memory Room on Robolectric: data persists, Playlist ordering, History updates.
+4. **Extractor wrapper:** mapping and error-mapping tests with fakes; plus network integration tests run only with `-PnetworkTests`. These also act as the early warning when the platform breaks extraction.
+5. **Account API client** against MockWebServer: pagination, expired token, quota error.
 
-Additional rules:
-- **Never change, delete, weaken or skip a test to make it pass.** If a test seems wrong, stop and explain why; I decide.
-- If the spec is ambiguous, ask before writing tests, rather than guessing and encoding the guess.
-- Keep logic out of Composables and Android classes where possible, so it can be unit-tested on the JVM.
-- Tests that hit the real network are integration tests: put them in a separate test class tagged so they only run with `./gradlew testDebugUnitTest -PnetworkTests`. Normal unit tests use fakes or MockWebServer and never touch the network.
+Android glue (playback service, notification, sign-in UI) has no unit tests. It stays thin and is checked by hand on the device at the end of each step. This follows Now in Android's approach of keeping logic in testable classes ([NiA testing](https://github.com/android/nowinandroid#testing)).
 
-### 3.2 Commands
+No existing tests in the repo yet; step 0 sets up the first ones as prior art.
+
+---
+
+## How we work (rules for Claude Code)
+
+### TDD, strictly
+1. Write tests first, from this spec. Don't read or write the implementation while writing tests.
+2. Add only the stubs needed to compile (interfaces, data classes, `TODO()`).
+3. Build and run the tests. They must fail. Show the output.
+4. Stop and show me the tests.
+5. Implement the smallest code that passes.
+6. Run all tests again; everything passes, earlier steps included.
+7. Stop for manual testing: say exactly what to try on the device and what I should see.
+
+- Never change, delete, weaken or skip a test to make it pass. If a test seems wrong, stop and explain.
+- If the spec is ambiguous, ask before writing tests.
+- Keep logic out of Composables and Android classes.
+- Network tests live in a separate, tagged class, run only with `-PnetworkTests`.
+
+### Commands
 - Build: `./gradlew assembleDebug`
 - Unit tests: `./gradlew testDebugUnitTest`
-- Instrumented/UI tests (device or emulator connected): `./gradlew connectedDebugAndroidTest`
+- Network tests: `./gradlew testDebugUnitTest -PnetworkTests`
+- Instrumented/UI tests: `./gradlew connectedDebugAndroidTest`
 - Lint: `./gradlew lint`
-- Install on device: `./gradlew installDebug`
+- Install: `./gradlew installDebug`
 
-### 3.3 Working style
-- One step at a time. Do not start the next step until I say so.
-- Small, focused changes. Commit tests and implementation as separate commits with clear messages (e.g. `test: stream quality selection`, `feat: stream quality selection`).
-- After each step, write a short explanation: what you built, which files changed, and any Android or library concept worth understanding. I am learning, so explain non-obvious decisions.
-- Do not add libraries not listed above without asking first.
-- No platform branding: use Material Symbols or original icons, an original app icon, and generic wording ("Home", "Subscriptions", "Library").
-
----
-
-## 4. Project structure
-
-Single `app` module to start, organized by package:
-
-```
-app/src/main/java/.../FooTube/
-  data/
-    extractor/     NewPipe Extractor wrapper, OkHttp Downloader
-    local/         Room database, DAOs, entities
-    remote/        YouTube Data API client (subscriptions)
-    repository/    Repositories exposed to ViewModels
-  domain/          Plain Kotlin models and pure logic (no Android imports)
-  playback/        MediaSessionService, player controller, queue
-  ui/
-    theme/         Material 3 colors, typography, shapes
-    components/    Video card, channel row, mini-player, etc.
-    home/ search/ watch/ channel/ library/ subscriptions/ settings/
-  di/              Hilt modules
-```
-
-Our own interfaces (e.g. `VideoSource`, `SearchSource`) sit between the app and NewPipe Extractor, so the rest of the app never imports NewPipe types and can be tested with fakes.
+### Working style
+- One step at a time; next step only when I say so.
+- Tests and implementation are separate commits (`test: ...`, `feat: ...`).
+- After each step: what was built, files changed, concepts worth learning.
+- No new libraries without asking.
+- No platform branding: Material Symbols or original icons, original app icon, generic wording.
 
 ---
 
-## 5. Step-by-step plan
+## Step plan
 
-Each step lists acceptance criteria. These are what the tests are written from.
+Each step leaves the app usable. Acceptance criteria are what tests are written from.
 
-### Step 0: Project skeleton
-- Gradle project with Kotlin DSL, version catalog, wrapper, Compose, Hilt, all test dependencies.
-- `.gitignore` (including `local.properties`), `LICENSE` (GPL-3.0), `README.md` with educational disclaimer.
-- One trivial unit test and one trivial Compose UI test that pass.
+**0. Skeleton.** Gradle project, version catalog, wrapper, Compose, Hilt, test deps, `.gitignore`, `LICENSE`, `README.md`, neutral `applicationId`. One trivial unit test and one Compose UI test. *Done when* `./gradlew assembleDebug testDebugUnitTest` passes and the app launches to an empty screen.
 
-**Done when:** `./gradlew assembleDebug testDebugUnitTest` succeeds and the app launches to an empty screen.
+**1. Extraction layer.** `VideoSource` (Video details by ID: title, Channel, duration, views, upload date, description, thumbnails, Streams). Domain models for Video, Channel, Stream. Stream selection. Shorts filter. NewPipe implementation with OkHttp `Downloader`, error mapping. *Done when* Stream selection and mapping are unit-tested and a network test fetches a known public Video.
 
-### Step 1: Extraction layer
-- `VideoSource` interface: get video details by ID (title, channel, duration, view count, upload date, description, thumbnails, available streams).
-- Domain models for video, channel, stream (video-only, audio-only, muxed; resolution, bitrate, codec, MIME type).
-- **Stream selection logic (pure function):** given a list of streams and a preference (max resolution, data-saver on/off, audio-only), pick the best video stream and best audio stream. Cover: preferred resolution unavailable → next lower; audio-only mode returns no video stream; empty list → clear error.
-- NewPipe Extractor implementation of `VideoSource`, with an OkHttp-based `Downloader`.
-- Mapping from NewPipe types to domain models, with errors mapped to our own error types (unavailable, age-restricted, network, unknown).
+**2. Play one Video.** `PlaybackService` owns one ExoPlayer, plays a hard-coded Video, merges separate video and audio Streams. Full-screen player with play/pause and seek. Background playback, notification and lock-screen controls; tapping the notification reopens the player. *Done when* the Video plays and audio continues with the screen off.
 
-**Done when:** unit tests cover stream selection and mapping; a network integration test fetches a known public video's details.
+**3. Search.** `SearchSource` with pagination. `SearchViewModel`: debounced suggestions, results, loading/empty/error, load-more. Reusable Video card. Tap → watch screen. *Done when* ViewModel transitions are tested and a search result plays.
 
-### Step 2: Play one video
-- `PlaybackService` (`MediaSessionService`) owning a single ExoPlayer.
-- Plays a hard-coded video ID, merging separate video and audio streams (DASH) via a merging media source.
-- Basic full-screen player screen with play/pause and seek.
-- Playback continues with the screen off; media notification and lock-screen controls work.
+**4. App shell.** Bottom navigation (Home, Subscriptions, Library), search in the top bar, Material 3 theme (dark default), back rules. *Done when* navigation tests pass and all tabs are reachable.
 
-**Done when:** a hard-coded video plays on the device, and audio continues in the background.
+**5. Watch screen.** Player, title, Channel row, expandable description, related Videos, quality picker, speed, audio-only toggle. Back keeps playback running. *Done when* the ViewModel is tested and the screen works on the device.
 
-### Step 3: Search
-- `SearchSource` interface + NewPipe implementation, with pagination.
-- `SearchViewModel`: query input, debounced suggestions, results, loading/error/empty states, load-more.
-- Search screen with result list using a reusable **video card** component (thumbnail with duration badge, title, channel, views, age).
-- Tapping a result opens the watch screen.
+**6. Local library.** History with Resume position and Watched, Playlists (create, rename, delete, reorder, add/remove), Watch later created on first launch, "Save to Watch later". Library tab. *Done when* History rules, DAO and repository tests pass and data survives restarts.
 
-**Done when:** ViewModel state transitions are unit-tested (idle → loading → results / error / empty, pagination appends); I can search and play a result.
+**7. Queue and audio mode.** Play next, add to queue, play Playlist, shuffle, repeat; audio-only fetches only the audio Stream; notification next/previous with artwork. *Done when* queue logic is tested and a Playlist plays through with the screen off.
 
-### Step 4: App shell and navigation
-- Bottom navigation: Home, Subscriptions, Library. Search in the top bar.
-- Material 3 theme with a dark default and light option; layout spacing follows common video-app conventions.
-- Back-stack behavior: back from a tab goes to Home, back from Home exits.
+**8. Channels and Subscriptions.** Channel screen (header, Videos and Playlists tabs), Remote playlist screen with "Play all", Subscribe/Unsubscribe (Local subscriptions), Subscriptions tab listing Channels. *Done when* ViewModels are tested with fakes and subscribing persists.
 
-**Done when:** navigation tests pass and all tabs are reachable.
+**9. Feed.** Home shows the Feed from RSS, parallel with a concurrency limit, cached in Room, refresh on open and pull-to-refresh, LIVE badge, Watched marker. *Done when* Feed merge/sort and cache are tested and Home shows real uploads.
 
-### Step 5: Watch screen and mini-player
-- Watch screen: player on top, then title, channel row, expandable description, related videos list.
-- **Mini-player:** dragging the player down collapses it into a bar above the bottom navigation; it keeps playing while browsing; tapping expands it; swiping it away stops playback.
-- The collapse/expand progress logic is a testable state holder, separate from the Composable.
-- Quality selector, playback speed, and an "audio only" toggle.
-- Picture-in-picture when leaving the app during video playback.
+**10. Takeout import.** Import Subscriptions (as Local), Playlists and Watch later from an export file. *Done when* parsing is tested on sample files and an import fills the library.
 
-**Done when:** state-holder tests pass (drag thresholds, snap to expanded/collapsed, dismiss); gestures feel smooth on the device.
+**11. Account sync.** Sign-in (read-only scope), Disconnect account, sync on every open, reconcile per ADR 0001, Playlist first-seen import, sign-in prompt on expiry, failures never block. *Done when* reconcile and prompt rules are unit-tested, the API client is tested with MockWebServer (pagination, expired token, quota), and the real account's Subscriptions show up.
 
-### Step 6: Home feed and channels
-- Home: trending / recommended content from the extractor, with pull-to-refresh and infinite scroll.
-- Channel screen: header (avatar, name, subscriber count), tabs for Videos and Playlists.
-- Remote playlist screen: list of videos, "Play all".
+**12. Settings and polish.** Default quality for Wi-Fi vs mobile, data saver, theme, clear History. Error UI with retry and offline state everywhere. R8, release-build scroll check, baseline profile if worthwhile. Final README. *Done when* all tests pass, lint is clean and the release build runs smoothly.
 
-**Done when:** ViewModels are tested with fake sources; screens work on the device.
+**13. Bonus: mini-player and PiP.** Drag the player down to a bar above the bottom navigation, tap to expand, swipe to dismiss; collapse/expand logic in a testable state holder. Picture-in-picture on leaving the app during video. *Done when* state-holder tests pass (drag thresholds, snapping, dismiss) and gestures feel smooth.
 
-### Step 7: Local library (Room)
-- Watch history (with resume position), playlists (create, rename, delete, reorder, add/remove video), "Watch later".
-- Resume playback from the saved position.
-- Library tab showing history, playlists, Watch later.
-
-**Done when:** DAO tests (Robolectric or instrumented) and repository tests pass; data survives app restarts.
-
-### Step 8: Queue and audio mode
-- Play queue: play next, add to queue, play playlist, shuffle, repeat.
-- Audio-only mode fetches only the audio stream to save data, suited for music and podcasts.
-- Notification shows title, channel, artwork, and next/previous.
-
-**Done when:** queue logic is unit-tested; a playlist plays through in the background with the screen off.
-
-### Step 9: Google sign-in and subscriptions sync
-- Sign in with Google using a read-only YouTube scope. Sign-out clears tokens.
-- Fetch all subscriptions via `subscriptions.list` (`mine=true`), handling pagination, and store them in Room.
-- **Auto-refresh on app open**, but only if the last sync is older than a configurable interval (default 6 hours), to stay within API quota. Manual refresh in the Subscriptions tab.
-- Sync is additive and removes channels the user unsubscribed from.
-- Subscriptions feed: latest uploads from subscribed channels via the extractor, merged and sorted by date, fetched in parallel with a concurrency limit.
-- Optional fallback: import subscriptions from a Google Takeout file without signing in.
-
-**Done when:** sync logic is tested with MockWebServer (pagination, token expiry, quota error, diff of added/removed channels, refresh-interval rule); the Subscriptions tab shows the real account's channels.
-
-### Step 10: Settings and polish
-- Settings: default quality (Wi-Fi vs mobile data), data saver, theme, subscription refresh interval, clear history.
-- Error UI everywhere: retry buttons, friendly messages, offline state.
-- Performance pass: check scrolling in a release build, enable R8, baseline profile if worthwhile.
-- Final README: features, architecture diagram, screenshots, how to build from source, disclaimer.
-
-**Done when:** all tests pass, lint is clean, and a release build runs smoothly on the device.
-
----
-
-## 6. Definition of done (every step)
-- Tests were written and seen failing before implementation.
-- `./gradlew testDebugUnitTest` passes (and `connectedDebugAndroidTest` where relevant).
+### Definition of done (every step)
+- Tests written and seen failing before implementation.
+- `./gradlew testDebugUnitTest` passes (`connectedDebugAndroidTest` where relevant).
 - `./gradlew lint` has no new errors.
 - No secrets or platform branding in the diff.
-- Short explanation written, and I have manually tested on the device.
+- Explanation written and manually tested on the device.
+
+---
+
+## Out of Scope
+- Uploading, commenting, liking, or any write action on the platform. Exception, later: subscribe/unsubscribe once a write scope is added.
+- Shorts, everywhere.
+- Personalized recommendations and trending.
+- Downloads for offline viewing (maybe later).
+- Importing watch history (from Takeout or the account).
+- Syncing Watch later or History through the account (the API doesn't expose them).
+- Two-way Playlist sync; account Playlists are imported once.
+- Publishing an APK, a store listing, or any download link.
+- Platform name, logo, icons or branding anywhere in the app or repo.
+- Hand-written networking, TLS or video decoding.
+
+## Further Notes
+- The platform breaks NewPipe Extractor every so often. Strategy: the pinned release gets bumped by hand when the network tests or playback fail. A fallback source (Piped/Invidious) fits behind `VideoSource` later if needed.
+- Testing-mode Google OAuth may expire access weekly ([OAuth2 docs, refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)); the sign-in prompt rule covers it.
+- Open items to verify during their steps: Shorts detection method (step 1), Takeout file formats (step 10), whether silent re-authorization lapses after 7 days in Testing mode (step 11).
