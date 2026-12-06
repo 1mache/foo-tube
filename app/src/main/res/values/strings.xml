@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder display name. The only place the app's name lives (SPEC: neutral applicationId). -->
+    <string name="app_name">FooTube</string>
+    <!-- Step 0 placeholder text on the root screen. -->
+    <string name="hello">Hello, FooTube</string>
+</resources>

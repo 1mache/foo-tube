@@ -1,6 +1,6 @@
 # FooTube: Project Spec
 
-> **Claude Code: read this whole file before doing anything.** The rules in "How we work" apply to every step and override any default habits. Vocabulary follows [CONTEXT.md](CONTEXT.md); decisions with lasting weight live in [docs/adr/](docs/adr/).
+> **Claude Code: read this whole file before doing anything.** The rules in "How we work" apply to every step and override any default habits. Vocabulary follows [CONTEXT.md](docs/CONTEXT.md); decisions with lasting weight live in [docs/adr/](docs/adr/).
 
 FooTube is a personal, ad-free Android player for Videos, music and podcasts from a public video platform, with a familiar video-app UI, a local library, and Subscriptions mirrored from the user's platform account. It is a private learning and portfolio project. It is **not** distributed as an app. "FooTube" is a placeholder display name.
 

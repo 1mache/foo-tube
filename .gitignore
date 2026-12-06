@@ -1,0 +1,18 @@
+# Gradle and build output
+.gradle/
+.kotlin/
+build/
+/captures
+
+# Machine-specific config. local.properties also holds secrets (OAuth client ID): never commit.
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.externalNativeBuild/
+.cxx/
+
+# OS noise
+.DS_Store
+Thumbs.db
