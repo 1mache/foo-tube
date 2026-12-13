@@ -282,4 +282,5 @@ Each step leaves the app usable. Acceptance criteria are what tests are written 
 ## Further Notes
 - The platform breaks NewPipe Extractor every so often. Strategy: the pinned release gets bumped by hand when the network tests or playback fail. A fallback source (Piped/Invidious) fits behind `VideoSource` later if needed.
 - Testing-mode Google OAuth may expire access weekly ([OAuth2 docs, refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)); the sign-in prompt rule covers it.
+- Maybe later: age-restricted playback via signed-in session cookies sent by the `Downloader`. Means storing full-account credentials and is unreliable ([yt-dlp #13445](https://github.com/yt-dlp/yt-dlp/issues/13445)); until then age-restricted Videos show a clear error. Revisit after step 11.
 - Open items to verify during their steps: Shorts detection method (step 1), Takeout file formats (step 10), whether silent re-authorization lapses after 7 days in Testing mode (step 11).

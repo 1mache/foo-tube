@@ -1,8 +1,82 @@
 package dev.mache.player.data.extractor
 
+import dev.mache.player.domain.isShort
+import dev.mache.player.domain.model.Channel
+import dev.mache.player.domain.model.Stream
 import dev.mache.player.domain.model.Video
+import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.HttpResponseException
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.VideoStream
+import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
+import org.schabi.newpipe.extractor.stream.Stream as NewPipeStream
 
-internal fun StreamInfo.toVideo(): Video = TODO()
+// The only place NewPipe types turn into our own. Keep NewPipe imports inside this package.
 
-internal fun Throwable.toExtractionError(): ExtractionError = TODO()
+/**
+ * Converts NewPipe's [StreamInfo] into our [Video].
+ * NewPipe uses -1 / 0 for "unknown" numbers; those become null here so callers can't mistake them for real values.
+ */
+internal fun StreamInfo.toVideo(): Video = Video(
+    id = id,
+    title = name,
+    channel = Channel(url = uploaderUrl.orEmpty(), name = uploaderName.orEmpty()),
+    duration = duration.takeIf { it > 0 }?.seconds,
+    viewCount = viewCount.takeIf { it >= 0 },
+    uploadDate = uploadDate?.instant,
+    description = description?.content().orEmpty(),
+    thumbnailUrl = thumbnails.maxByOrNull { it.height }?.url,
+    streams = (videoStreams + videoOnlyStreams).filter { it.isPlainFile() }.map { it.toStream() } +
+        audioStreams.filter { it.isPlainFile() }.map { it.toStream() },
+    isShort = isShort(url, isShortFormContent),
+)
+
+/**
+ * Maps any error thrown while loading to one of our four [ExtractionError] kinds.
+ * Order matters: [AgeRestrictedContentException] is a subclass of [ContentNotAvailableException].
+ * Bot checks count as Network because waiting and retrying is the fix.
+ */
+internal fun Throwable.toExtractionError(): ExtractionError = when (this) {
+    is AgeRestrictedContentException -> ExtractionError.AgeRestricted(this)
+    is ContentNotAvailableException -> ExtractionError.Unavailable(this)
+    is IOException,
+    is HttpResponseException,
+    is ReCaptchaException,
+    is SignInConfirmNotBotException,
+    -> ExtractionError.Network(this)
+    else -> ExtractionError.Unknown(this)
+}
+
+// Keeps Streams that are a direct link to one file, which the player can open as-is.
+// ponytail: plain-URL Streams only; DASH/HLS (Livestreams, some long Videos) skipped until playback needs them.
+private fun NewPipeStream.isPlainFile() = isUrl && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+
+/** NewPipe keeps muxed and video-only Streams in one class; [VideoStream.isVideoOnly] tells them apart. */
+private fun VideoStream.toStream() = Stream(
+    url = content,
+    kind = if (isVideoOnly()) Stream.Kind.VIDEO_ONLY else Stream.Kind.MUXED,
+    height = heightFrom(getResolution()),
+    bitrate = bitrate.coerceAtLeast(0),
+    mimeType = format?.mimeType,
+)
+
+private fun AudioStream.toStream() = Stream(
+    url = content,
+    kind = Stream.Kind.AUDIO_ONLY,
+    height = null,
+    bitrate = averageBitrate.coerceAtLeast(0),
+    mimeType = format?.mimeType,
+)
+
+// Height comes from the resolution label ("1080p60" -> 1080). VideoStream.getHeight() reads
+// internal metadata that isn't always set, while the label always is.
+private val RESOLUTION_HEIGHT = Regex("""^(\d+)p""")
+
+private fun heightFrom(resolution: String): Int? =
+    RESOLUTION_HEIGHT.find(resolution)?.groupValues?.get(1)?.toInt()
