@@ -13,7 +13,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // JitPack is added in step 1, for NewPipe Extractor.
+        // JitPack builds GitHub repos on demand. Only used for NewPipe Extractor and its
+        // GitHub-hosted dependencies (e.g. nanojson), so other libraries can't sneak in from it.
+        maven("https://jitpack.io") {
+            content { includeGroupByRegex("com\\.github\\..*") }
+        }
     }
 }
 

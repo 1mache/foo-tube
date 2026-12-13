@@ -49,6 +49,16 @@ android {
     }
 }
 
+// Network tests hit the real platform: slow and flaky by nature, so they are opt-in.
+// They are JUnit categories (@Category(NetworkTest::class)); plain runs exclude them,
+// `-PnetworkTests` runs them together with everything else.
+tasks.withType<Test>().configureEach {
+    val runNetworkTests = project.hasProperty("networkTests")
+    useJUnit {
+        if (!runNetworkTests) excludeCategories("dev.mache.player.NetworkTest")
+    }
+}
+
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
@@ -64,6 +74,11 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    implementation(libs.kotlinx.coroutines.core)
+    // Extraction: NewPipe Extractor pulls Video data; OkHttp does its HTTP (our Downloader).
+    implementation(libs.newpipe.extractor)
+    implementation(libs.okhttp)
 
     // JVM unit tests (src/test), including Compose UI tests run on Robolectric.
     testImplementation(libs.junit)
