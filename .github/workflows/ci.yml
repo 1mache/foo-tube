@@ -1,0 +1,51 @@
+# CI for FooTube. Two jobs:
+#   build   - on every push to main and every PR: build, unit tests, lint
+#             (SPEC "Definition of done", minus the on-device check).
+#   network - once a day: unit tests plus the network tests against the live platform.
+#             Early warning that the platform broke NewPipe Extractor (SPEC "Further Notes").
+#             Kept off the push trigger so platform breakage never turns a code change red.
+# No CD: publishing an APK or any download link is out of scope (SPEC "Out of Scope").
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 5 * * *" # 05:00 UTC daily. GitHub disables schedules after 60 days without repo activity.
+  workflow_dispatch: # "Run workflow" button in the Actions tab, to start either job by hand.
+
+# Least privilege: the jobs only read the code.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # A scheduled run should only do the network check, not repeat the build job.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      # JDK 25 matches gradle/gradle-daemon-jvm.properties, so Gradle need not download its own.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      # Caches Gradle dependencies between runs and validates gradle-wrapper.jar against
+      # known Gradle checksums (guards against a tampered wrapper).
+      - uses: gradle/actions/setup-gradle@v5
+      - run: ./gradlew assembleDebug testDebugUnitTest lint
+
+  network:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v5
+      # -PnetworkTests includes @Category(NetworkTest) tests (see app/build.gradle.kts).
+      - run: ./gradlew testDebugUnitTest -PnetworkTests
