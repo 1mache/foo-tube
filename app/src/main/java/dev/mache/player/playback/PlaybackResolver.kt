@@ -1,0 +1,35 @@
+package dev.mache.player.playback
+
+import dev.mache.player.data.extractor.VideoSource
+import dev.mache.player.domain.SelectedStreams
+import dev.mache.player.domain.StreamPreference
+import dev.mache.player.domain.model.Video
+
+/** A Video ready to play: its details (for the notification) and the Streams picked for it. */
+data class ResolvedPlayback(
+    val video: Video,
+    val streams: SelectedStreams,
+)
+
+/**
+ * Turns a Video ID into what the player needs. Lives on the service side so background playback,
+ * the queue and notification next/previous can resolve Videos with no screen open.
+ */
+class PlaybackResolver(
+    private val videoSource: VideoSource,
+    private val preference: StreamPreference = DEFAULT_PREFERENCE,
+) {
+    /**
+     * Loads the Video with platform ID [videoId] and picks its Streams for the preference.
+     * Called right before a Video plays, so Stream URLs (which expire after hours) are fresh.
+     *
+     * @throws dev.mache.player.data.extractor.ExtractionError when loading fails.
+     * @throws dev.mache.player.domain.NoPlayableStreamException when no Stream can play.
+     */
+    suspend fun resolve(videoId: String): ResolvedPlayback = TODO()
+
+    companion object {
+        /** Until settings exist (step 12): 720p, video and sound. */
+        val DEFAULT_PREFERENCE = StreamPreference(maxHeight = 720)
+    }
+}

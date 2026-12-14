@@ -11,6 +11,9 @@ import org.junit.runner.RunWith
 /**
  * Compose UI test, run on the JVM through Robolectric (no device needed).
  * Checks the app's root screen renders. Screen tests from step 3 on follow this shape.
+ *
+ * Step 2: the root is the player screen. Robolectric runs no playback service, so the screen
+ * stays in its "connecting" state, which is what this checks.
  */
 @RunWith(AndroidJUnit4::class)
 class FooTubeAppTest {
@@ -19,9 +22,9 @@ class FooTubeAppTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun rootScreenShowsWelcomeText() {
+    fun rootScreenShowsPlayerWhileConnecting() {
         composeRule.setContent { FooTubeApp() }
 
-        composeRule.onNodeWithText("Hello, FooTube").assertIsDisplayed()
+        composeRule.onNodeWithText("Loading player…").assertIsDisplayed()
     }
 }
