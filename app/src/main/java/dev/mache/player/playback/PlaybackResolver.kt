@@ -4,6 +4,7 @@ import dev.mache.player.data.extractor.VideoSource
 import dev.mache.player.domain.SelectedStreams
 import dev.mache.player.domain.StreamPreference
 import dev.mache.player.domain.model.Video
+import dev.mache.player.domain.selectStreams
 
 /** A Video ready to play: its details (for the notification) and the Streams picked for it. */
 data class ResolvedPlayback(
@@ -26,7 +27,10 @@ class PlaybackResolver(
      * @throws dev.mache.player.data.extractor.ExtractionError when loading fails.
      * @throws dev.mache.player.domain.NoPlayableStreamException when no Stream can play.
      */
-    suspend fun resolve(videoId: String): ResolvedPlayback = TODO()
+    suspend fun resolve(videoId: String): ResolvedPlayback {
+        val video = videoSource.getVideo(videoId)
+        return ResolvedPlayback(video, selectStreams(video.streams, preference))
+    }
 
     companion object {
         /** Until settings exist (step 12): 720p, video and sound. */

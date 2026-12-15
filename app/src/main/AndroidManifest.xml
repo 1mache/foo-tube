@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- ExoPlayer's wake mode: keeps CPU and Wi-Fi on while streaming with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Background playback runs as a foreground service of the "media playback" type.
+         No POST_NOTIFICATIONS: media session notifications are exempt from it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
     <!--
       android:name points at our Application subclass so Hilt can set up DI at process start.
       No android:icon yet: an original launcher icon comes in polish (step 12); until then
@@ -13,15 +21,33 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
-        <!-- The single activity. Every screen is a Composable inside it. -->
+        <!--
+          The single activity. Every screen is a Composable inside it.
+          singleTop: tapping the media notification brings back the open activity
+          instead of stacking a second copy on top.
+        -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Plays in the background. Exported with this intent filter so system UI (notification,
+          lock screen, Bluetooth buttons) and our own MediaController can find the session.
+        -->
+        <service
+            android:name=".playback.PlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

@@ -2,6 +2,6 @@
 <resources>
     <!-- Placeholder display name. The only place the app's name lives (SPEC: neutral applicationId). -->
     <string name="app_name">FooTube</string>
-    <!-- Step 0 placeholder text on the root screen. -->
-    <string name="hello">Hello, FooTube</string>
+    <!-- Shown while the player screen connects to the playback service. -->
+    <string name="player_loading">Loading player…</string>
 </resources>

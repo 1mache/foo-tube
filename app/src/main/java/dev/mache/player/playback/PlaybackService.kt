@@ -1,0 +1,123 @@
+package dev.mache.player.playback
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.util.Log
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionError
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
+import dagger.hilt.android.AndroidEntryPoint
+import dev.mache.player.MainActivity
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * Owns the app's one ExoPlayer and keeps it playing in the background.
+ *
+ * [MediaSessionService] does the heavy lifting: while something plays it runs as a foreground
+ * service with the media notification, and the session drives lock-screen controls. The UI never
+ * touches the player directly; it connects through a MediaController.
+ * Media3 guide: https://developer.android.com/media/media3/session/background-playback
+ */
+@AndroidEntryPoint
+class PlaybackService : MediaSessionService() {
+
+    @Inject lateinit var resolver: PlaybackResolver
+
+    // Main dispatcher: the session and player must be used from the main thread.
+    // Network work inside resolve() moves to IO by itself.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var session: MediaSession? = null
+
+    @OptIn(UnstableApi::class) // setMediaSourceFactory and DefaultMediaSourceFactory are "may change" APIs.
+    override fun onCreate() {
+        super.onCreate()
+        val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(MergingMediaSourceFactory(DefaultMediaSourceFactory(this)))
+            // true = handle audio focus: pause for calls, duck for navigation prompts.
+            .setAudioAttributes(MEDIA_AUDIO, true)
+            // Pause when headphones are unplugged instead of blasting from the speaker.
+            .setHandleAudioBecomingNoisy(true)
+            // Keep the CPU and Wi-Fi awake while playing, so streaming survives the screen turning off.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+        session = MediaSession.Builder(this, player)
+            .setCallback(ResolvingCallback())
+            .setSessionActivity(openAppIntent())
+            .build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onDestroy() {
+        scope.cancel()
+        session?.run {
+            player.release()
+            release()
+        }
+        session = null
+        super.onDestroy()
+    }
+
+    /** Tapping the notification reopens the app; singleTop in the manifest reuses the open activity. */
+    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
+        this,
+        0,
+        Intent(this, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /**
+     * Controllers send MediaItems that carry only a Video ID; Media3 strips URIs on the way in.
+     * Here each ID becomes a playable MediaItem. setMediaItems routes through this too.
+     * Docs: https://developer.android.com/media/media3/session/control-playback
+     */
+    @OptIn(UnstableApi::class) // MediaSession.sendError and SessionError are "may change" APIs.
+    private inner class ResolvingCallback : MediaSession.Callback {
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: List<MediaItem>,
+        ): ListenableFuture<List<MediaItem>> {
+            val result = SettableFuture.create<List<MediaItem>>()
+            scope.launch {
+                try {
+                    result.set(mediaItems.map { resolver.resolve(it.mediaId).toMediaItem() })
+                } catch (e: CancellationException) {
+                    result.cancel(false)
+                    throw e
+                } catch (e: Exception) {
+                    // ExtractionError or NoPlayableStreamException. Tell connected controllers so
+                    // the screen can show why; step 5 turns this into a proper error UI.
+                    Log.w(TAG, "Could not resolve ${mediaItems.map { it.mediaId }}", e)
+                    mediaSession.sendError(SessionError(SessionError.ERROR_UNKNOWN, e.message ?: "Playback failed"))
+                    result.setException(e)
+                }
+            }
+            return result
+        }
+    }
+
+    private companion object {
+        const val TAG = "PlaybackService"
+
+        val MEDIA_AUDIO: AudioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+    }
+}
