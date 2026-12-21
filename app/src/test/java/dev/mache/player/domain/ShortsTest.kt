@@ -2,6 +2,7 @@ package dev.mache.player.domain
 
 import dev.mache.player.domain.model.Channel
 import dev.mache.player.domain.model.Video
+import dev.mache.player.domain.model.VideoItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,6 +34,27 @@ class ShortsTest {
 
         assertEquals(listOf(first, last), listOf(first, short, last).withoutShorts())
     }
+
+    @Test
+    fun `withoutShorts on list items drops Shorts and keeps the order of the rest`() {
+        val first = item("1", isShort = false)
+        val short = item("2", isShort = true)
+        val last = item("3", isShort = false)
+
+        assertEquals(listOf(first, last), listOf(first, short, last).withoutShorts())
+    }
+
+    private fun item(id: String, isShort: Boolean) = VideoItem(
+        id = id,
+        title = "Video $id",
+        channel = Channel(url = "https://example.com/channel/c", name = "Channel"),
+        duration = null,
+        viewCount = null,
+        uploadDate = null,
+        thumbnailUrl = null,
+        isShort = isShort,
+        isLive = false,
+    )
 
     private fun video(id: String, isShort: Boolean) = Video(
         id = id,

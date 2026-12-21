@@ -79,6 +79,14 @@ dependencies {
     // Extraction: NewPipe Extractor pulls Video data; OkHttp does its HTTP (our Downloader).
     implementation(libs.newpipe.extractor)
     implementation(libs.okhttp)
+    // Playback: ExoPlayer plays Streams, the session service keeps it alive in the background,
+    // the Compose UI module draws the player.
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
+    implementation(libs.media3.ui.compose.material3)
+    // Images: thumbnails in Video cards, fetched over OkHttp.
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 
     // JVM unit tests (src/test), including Compose UI tests run on Robolectric.
     testImplementation(libs.junit)

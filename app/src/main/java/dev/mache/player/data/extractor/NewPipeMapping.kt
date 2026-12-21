@@ -4,6 +4,8 @@ import dev.mache.player.domain.isShort
 import dev.mache.player.domain.model.Channel
 import dev.mache.player.domain.model.Stream
 import dev.mache.player.domain.model.Video
+import dev.mache.player.domain.model.VideoItem
+import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.HttpResponseException
@@ -12,6 +14,8 @@ import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
@@ -31,7 +35,7 @@ internal fun StreamInfo.toVideo(): Video = Video(
     viewCount = viewCount.takeIf { it >= 0 },
     uploadDate = uploadDate?.instant,
     description = description?.content().orEmpty(),
-    thumbnailUrl = thumbnails.maxByOrNull { it.height }?.url,
+    thumbnailUrl = thumbnails.largestUrl(),
     streams = (videoStreams + videoOnlyStreams).filter { it.isPlainFile() }.map { it.toStream() } +
         audioStreams.filter { it.isPlainFile() }.map { it.toStream() },
     isShort = isShort(url, isShortFormContent),
@@ -80,3 +84,22 @@ private val RESOLUTION_HEIGHT = Regex("""^(\d+)p""")
 
 private fun heightFrom(resolution: String): Int? =
     RESOLUTION_HEIGHT.find(resolution)?.groupValues?.get(1)?.toInt()
+
+/**
+ * Converts a search (or other list) item into our [VideoItem]. [id] comes from the caller,
+ * which parses it from the item's URL with the service's link handler.
+ */
+internal fun StreamInfoItem.toVideoItem(id: String): VideoItem = VideoItem(
+    id = id,
+    title = name,
+    channel = Channel(url = uploaderUrl.orEmpty(), name = uploaderName.orEmpty()),
+    duration = duration.takeIf { it > 0 }?.seconds,
+    viewCount = viewCount.takeIf { it >= 0 },
+    uploadDate = uploadDate?.instant,
+    thumbnailUrl = thumbnails.largestUrl(),
+    isShort = isShort(url, isShortFormContent),
+    isLive = streamType == StreamType.LIVE_STREAM || streamType == StreamType.AUDIO_LIVE_STREAM,
+)
+
+/** The biggest thumbnail's URL: cards and the notification look sharpest with it. */
+private fun List<Image>.largestUrl(): String? = maxByOrNull { it.height }?.url
