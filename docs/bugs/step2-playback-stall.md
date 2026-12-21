@@ -1,7 +1,7 @@
 # Step 2 bug report: playback stalls 8.5 s in
 
 Status: **open, waiting for a fix decision** (2026-12-15). Found while testing step 2 on a real phone
-(Nothing A059P, Android 17). The step 2 implementation is in the working tree, not yet committed.
+(Nothing A059P, Android 17). Step 2 committed in f21fff1; the stall is still there after step 3.
 
 ## Symptom
 Every launch, the Video (Big Buck Bunny, `aqz-KE-bpKQ`, 720p video-only + Opus audio, merged) freezes
@@ -24,6 +24,26 @@ Downloaded the same Stream URLs from a PC on the same Wi-Fi (same public IP):
 | Bounded `&range=start-end` URL parameter, 1 MB chunks | ~11 MB/s |
 
 720p of this Video needs ~0.25 MB/s (160 MB / 635 s); audio ~16 KB/s.
+
+## Update 2026-12-21: stall point depends on Video length
+Phone check after step 3, three Videos:
+
+| Video | Length | Result |
+|---|---|---|
+| Song | ~5 min | Never froze |
+| Big Buck Bunny | ~10 min | Froze at 8.5 s again, same as before |
+| Long Video | ~30 min | Froze right at the start |
+
+So the longer the file, the earlier the stall. A throttle tied only to playback speed would stall
+every Video at about the same point, so something that grows with file size is involved too.
+Not explained yet. Things to check:
+- Bytes downloaded at the freeze vs. the file's `Content-Length`: is it a fixed byte count, or a
+  share of the file?
+- Whether the 30-min Video had several audio tracks (see
+  [dubbed-audio-track.md](dubbed-audio-track.md)): a talking Video gets dubs, songs and cartoons don't.
+- After fix A, play all three again. If they all play smoothly, the cause was the unbounded request,
+  whatever made it scale with length. If the long one still stalls at the start, look at the first
+  request's size and response.
 
 ## Root cause (likely)
 The platform holds unbounded downloads to ~2x playback speed. ExoPlayer can't build a buffer ahead,
