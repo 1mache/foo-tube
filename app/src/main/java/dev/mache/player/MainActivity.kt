@@ -1,11 +1,13 @@
 package dev.mache.player
 
 import android.content.ComponentName
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,10 +22,12 @@ import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import dev.mache.player.playback.PlaybackService
 import dev.mache.player.ui.FooTubeApp
+import dev.mache.player.ui.search.SearchViewModel
 
 /**
  * The app's only activity (single-activity architecture). It hosts Compose, and connects to
  * [PlaybackService] while visible: screens get the resulting controller as a parameter.
+ * It also decides which screen shows (search or player) until step 4's navigation takes over.
  *
  * @AndroidEntryPoint lets Hilt inject into this activity and the ViewModels it creates.
  */
@@ -34,13 +38,40 @@ class MainActivity : ComponentActivity() {
     private var controller by mutableStateOf<MediaController?>(null)
     private var playerError by mutableStateOf<String?>(null)
     private var controllerFuture: ListenableFuture<MediaController>? = null
+    // Activity-level, not rememberSaveable, so onNewIntent (notification tap) can flip it.
+    // Saved in onSaveInstanceState so a rotation keeps the open screen.
+    private var showPlayer by mutableStateOf(false)
+
+    // Hilt builds it (with its SearchSource); it survives rotation, like every ViewModel.
+    private val searchViewModel: SearchViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Draw behind the status and navigation bars (the default from Android 15 on anyway).
         // Screens must pad for the bars themselves; the step 4 shell's Scaffold does that.
         enableEdgeToEdge()
-        setContent { FooTubeApp(player = controller, playerError = playerError) }
+        showPlayer = savedInstanceState?.getBoolean(KEY_SHOW_PLAYER) ?: intent.opensPlayer()
+        setContent {
+            FooTubeApp(
+                searchViewModel = searchViewModel,
+                player = controller,
+                playerError = playerError,
+                showPlayer = showPlayer,
+                onPlay = ::play,
+                onClosePlayer = { showPlayer = false },
+            )
+        }
+    }
+
+    /** singleTop: a notification tap while the activity is open arrives here instead of onCreate. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.opensPlayer()) showPlayer = true
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_SHOW_PLAYER, showPlayer)
     }
 
     /**
@@ -62,7 +93,7 @@ class MainActivity : ComponentActivity() {
         future.addListener(
             {
                 runCatching { future.get() }
-                    .onSuccess { controller = it.also(::playHardCodedVideoIfIdle) }
+                    .onSuccess { controller = it }
                     .onFailure { Log.e(TAG, "Could not connect to the playback service", it) }
             },
             ContextCompat.getMainExecutor(this),
@@ -78,22 +109,27 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Step 2 only: starts the hard-coded Video. Skipped when the service already has one, e.g.
-     * when the notification reopens the app mid-playback: restarting would lose the position.
-     * Step 3 replaces this with playing a tapped search result.
+     * Plays the tapped Video and shows the player. The MediaItem carries only the ID; the service
+     * turns it into Stream URLs (PlaybackService.ResolvingCallback). Clears the last error, so a
+     * failed Video doesn't keep its message over the next one.
+     * ponytail: ignores taps before the service connects (a split second after launch).
      */
-    private fun playHardCodedVideoIfIdle(player: MediaController) {
-        if (player.currentMediaItem != null) return
-        // The service turns this ID into Stream URLs (PlaybackService.ResolvingCallback).
-        player.setMediaItem(MediaItem.Builder().setMediaId(HARD_CODED_VIDEO_ID).build())
+    private fun play(videoId: String) {
+        val player = controller ?: return
+        playerError = null
+        player.setMediaItem(MediaItem.Builder().setMediaId(videoId).build())
         player.prepare()
         player.play()
+        showPlayer = true
     }
 
-    private companion object {
-        const val TAG = "MainActivity"
+    private fun Intent.opensPlayer() = getBooleanExtra(EXTRA_OPEN_PLAYER, false)
 
-        /** Blender's "Big Buck Bunny": ~10 minutes, Creative Commons; long enough for a screen-off test. */
-        const val HARD_CODED_VIDEO_ID = "aqz-KE-bpKQ"
+    companion object {
+        /** Intent extra: open on the player. Set by the media notification's tap intent. */
+        const val EXTRA_OPEN_PLAYER = "dev.mache.player.OPEN_PLAYER"
+
+        private const val TAG = "MainActivity"
+        private const val KEY_SHOW_PLAYER = "show_player"
     }
 }

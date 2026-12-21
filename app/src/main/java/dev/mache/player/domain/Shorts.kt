@@ -16,4 +16,4 @@ fun List<Video>.withoutShorts(): List<Video> = filterNot { it.isShort }
 
 /** Same as the [Video] version, for list items. JvmName: both erase to `withoutShorts(List)` on the JVM. */
 @JvmName("withoutShortItems")
-fun List<VideoItem>.withoutShorts(): List<VideoItem> = TODO()
+fun List<VideoItem>.withoutShorts(): List<VideoItem> = filterNot { it.isShort }

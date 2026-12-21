@@ -3,6 +3,7 @@ package dev.mache.player.ui.search
 import app.cash.turbine.test
 import dev.mache.player.MainDispatcherRule
 import dev.mache.player.data.extractor.ExtractionError
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -26,6 +27,7 @@ import org.junit.Test
  *
  * The fake answers after 100 ms of virtual time, so states in between are observable.
  */
+@OptIn(ExperimentalCoroutinesApi::class) // advanceTimeBy / advanceUntilIdle: virtual-time controls
 class SearchViewModelTest {
 
     @get:Rule

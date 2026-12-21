@@ -25,6 +25,8 @@ okhttp = "5.5.1"
 newpipeExtractor = "v0.27.1"
 # Playback: ExoPlayer, MediaSessionService, Compose player UI. Latest stable (1.12 is still rc).
 media3 = "1.11.1"
+# Thumbnails in Video cards.
+coil = "3.7.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -52,6 +54,9 @@ media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", versi
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 # Compose player UI: Player composable with default controls, ProgressSlider, ErrorText.
 media3-ui-compose-material3 = { group = "androidx.media3", name = "media3-ui-compose-material3", version.ref = "media3" }
+# Coil 3 loads no network images by itself: the OkHttp artifact adds the fetcher.
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }

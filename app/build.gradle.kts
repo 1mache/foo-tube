@@ -84,6 +84,9 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.ui.compose.material3)
+    // Images: thumbnails in Video cards, fetched over OkHttp.
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 
     // JVM unit tests (src/test), including Compose UI tests run on Robolectric.
     testImplementation(libs.junit)

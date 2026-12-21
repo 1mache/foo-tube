@@ -73,11 +73,14 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
-    /** Tapping the notification reopens the app; singleTop in the manifest reuses the open activity. */
+    /**
+     * Tapping the notification reopens the app on the player (user story 6); singleTop in the
+     * manifest reuses the open activity.
+     */
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
         this,
         0,
-        Intent(this, MainActivity::class.java),
+        Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_PLAYER, true),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
