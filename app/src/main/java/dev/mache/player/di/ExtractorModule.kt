@@ -4,8 +4,10 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.mache.player.data.extractor.NewPipeSearchSource
 import dev.mache.player.data.extractor.NewPipeVideoSource
 import dev.mache.player.data.extractor.OkHttpDownloader
+import dev.mache.player.data.extractor.SearchSource
 import dev.mache.player.data.extractor.VideoSource
 import dev.mache.player.playback.PlaybackResolver
 import okhttp3.OkHttpClient
@@ -28,6 +30,10 @@ object ExtractorModule {
     @Provides
     @Singleton
     fun videoSource(client: OkHttpClient): VideoSource = NewPipeVideoSource(OkHttpDownloader(client))
+
+    @Provides
+    @Singleton
+    fun searchSource(client: OkHttpClient): SearchSource = NewPipeSearchSource(OkHttpDownloader(client))
 
     // Provided here instead of @Inject on its constructor: it has a default preference
     // argument that Hilt cannot fill.
