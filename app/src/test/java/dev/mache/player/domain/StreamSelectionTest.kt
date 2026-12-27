@@ -18,6 +18,9 @@ class StreamSelectionTest {
 
     private fun audio(bitrate: Int) = Stream("a$bitrate", AUDIO_ONLY, null, bitrate, "audio/mp4")
 
+    private fun dub(bitrate: Int) =
+        Stream("dub$bitrate", AUDIO_ONLY, null, bitrate, "audio/mp4", isOriginalAudio = false)
+
     @Test
     fun `picks the preferred resolution when it exists`() {
         val streams = listOf(videoOnly(1080), videoOnly(720), videoOnly(480), audio(128))
@@ -98,6 +101,48 @@ class StreamSelectionTest {
 
         assertNull(selected.video)
         assertEquals(audio(160), selected.audio)
+    }
+
+    @Test
+    fun `picks the original audio when a dub with the same bitrate is listed first`() {
+        // The platform lists tracks by language code, so Arabic ("ar") comes before the original.
+        val streams = listOf(videoOnly(720), dub(160), audio(160))
+
+        val selected = selectStreams(streams, StreamPreference(maxHeight = 720))
+
+        assertEquals(audio(160), selected.audio)
+    }
+
+    @Test
+    fun `picks the original audio even when a dub has a higher bitrate`() {
+        val streams = listOf(videoOnly(720), dub(160), audio(48), audio(128))
+
+        val selected = selectStreams(streams, StreamPreference(maxHeight = 720))
+
+        assertEquals(audio(128), selected.audio)
+    }
+
+    @Test
+    fun `audio-only ignores dubs too`() {
+        val streams = listOf(dub(160), audio(128))
+
+        val selected = selectStreams(streams, StreamPreference(maxHeight = 720, audioOnly = true))
+
+        assertEquals(audio(128), selected.audio)
+    }
+
+    @Test
+    fun `uses muxed rather than a video-only Stream that only has dubs`() {
+        val streams = listOf(videoOnly(720), muxed(360), dub(160))
+
+        val selected = selectStreams(streams, StreamPreference(maxHeight = 720))
+
+        assertEquals(SelectedStreams(video = muxed(360), audio = null), selected)
+    }
+
+    @Test(expected = NoPlayableStreamException::class)
+    fun `never falls back to a dub, even when there is nothing else`() {
+        selectStreams(listOf(videoOnly(720), dub(160)), StreamPreference(maxHeight = 720))
     }
 
     @Test(expected = NoPlayableStreamException::class)

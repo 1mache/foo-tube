@@ -11,6 +11,7 @@ import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.localization.DateWrapper
 import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.Description
 import org.schabi.newpipe.extractor.stream.StreamInfo
@@ -68,6 +69,23 @@ class StreamInfoMappingTest {
             ),
             info.toVideo().streams.toSet(),
         )
+    }
+
+    @Test
+    fun `marks only original and unlabelled audio tracks as original`() {
+        val info = streamInfo().apply {
+            audioStreams = listOf(
+                audioStream("unlabelled", bitrate = 128, trackType = null),
+                audioStream("original", bitrate = 128, trackType = AudioTrackType.ORIGINAL),
+                audioStream("dubbed", bitrate = 128, trackType = AudioTrackType.DUBBED),
+                audioStream("descriptive", bitrate = 128, trackType = AudioTrackType.DESCRIPTIVE),
+                audioStream("secondary", bitrate = 128, trackType = AudioTrackType.SECONDARY),
+            )
+        }
+
+        val originals = info.toVideo().streams.filter { it.isOriginalAudio }.map { it.url }
+
+        assertEquals(setOf("unlabelled", "original"), originals.toSet())
     }
 
     @Test
@@ -133,10 +151,15 @@ class StreamInfoMappingTest {
         .setIsVideoOnly(videoOnly)
         .build()
 
-    private fun audioStream(url: String, bitrate: Int): AudioStream = AudioStream.Builder()
+    private fun audioStream(
+        url: String,
+        bitrate: Int,
+        trackType: AudioTrackType? = null,
+    ): AudioStream = AudioStream.Builder()
         .setId(url)
         .setContent(url, true)
         .setMediaFormat(MediaFormat.M4A)
         .setAverageBitrate(bitrate)
+        .setAudioTrackType(trackType)
         .build()
 }
