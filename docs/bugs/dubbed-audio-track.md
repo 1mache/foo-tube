@@ -1,6 +1,7 @@
 # Bug: talking Videos play an AI-dubbed audio track (Arabic)
 
-Status: **cause proven 2026-12-27, fix in progress** (found 2026-12-21, phone check after step 3).
+Status: **fixed 2026-12-27** (found 2026-12-21, phone check after step 3). Checked from the PC:
+`PLOtVO70PN0` now gets the English original. Not yet checked by ear on the phone.
 
 ## Symptom
 Videos with people talking play with an AI dub in Arabic instead of the original voice.
@@ -30,3 +31,9 @@ NewPipe has the same idea as a "prefer original audio" option:
 ## Fix
 - `Stream.isOriginalAudio`, filled in by `NewPipeMapping.kt`: true for `ORIGINAL` and unlabelled tracks.
 - `selectStreams` considers only original audio.
+
+## Known limit
+NewPipe Extractor also returns no type for a label it doesn't recognize, and we treat "no type" as
+original. If the platform invents a new dub label, those dubs could be picked again. Rejecting tracks
+that have an ID but no type would prevent it, but could make a Video with one oddly labelled track
+unplayable. Neither case has been seen.

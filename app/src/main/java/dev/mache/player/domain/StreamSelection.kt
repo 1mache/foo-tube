@@ -37,11 +37,12 @@ class NoPlayableStreamException(message: String) : Exception(message)
  * - Video-only plus the highest-bitrate audio wins over muxed at the same resolution
  *   (muxed files usually stop at 360p).
  * - Audio-only: just the highest-bitrate audio Stream.
+ * - Only original audio counts, never a dub, even when a dub is all there is.
  *
  * @throws NoPlayableStreamException when nothing playable is left.
  */
 fun selectStreams(streams: List<Stream>, preference: StreamPreference): SelectedStreams {
-    val bestAudio = streams.filter { it.kind == AUDIO_ONLY }.maxByOrNull { it.bitrate }
+    val bestAudio = streams.filter { it.kind == AUDIO_ONLY && it.isOriginalAudio }.maxByOrNull { it.bitrate }
 
     if (preference.audioOnly) {
         if (bestAudio == null) throw NoPlayableStreamException("No audio Stream available")

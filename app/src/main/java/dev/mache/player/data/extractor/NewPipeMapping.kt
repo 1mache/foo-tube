@@ -12,6 +12,7 @@ import org.schabi.newpipe.extractor.exceptions.HttpResponseException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -76,6 +77,8 @@ private fun AudioStream.toStream() = Stream(
     height = null,
     bitrate = averageBitrate.coerceAtLeast(0),
     mimeType = format?.mimeType,
+    // The platform labels tracks only when a Video has several; no label means the original sound.
+    isOriginalAudio = audioTrackType == null || audioTrackType == AudioTrackType.ORIGINAL,
 )
 
 // Height comes from the resolution label ("1080p60" -> 1080). VideoStream.getHeight() reads
