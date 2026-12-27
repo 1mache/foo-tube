@@ -8,14 +8,17 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionError
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import dagger.hilt.android.AndroidEntryPoint
+import dev.mache.player.BuildConfig
 import dev.mache.player.MainActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,8 +49,11 @@ class PlaybackService : MediaSessionService() {
     @OptIn(UnstableApi::class) // setMediaSourceFactory and DefaultMediaSourceFactory are "may change" APIs.
     override fun onCreate() {
         super.onCreate()
+        // Debug builds log every download (tag NetDebug) to chase playback bugs; release builds don't.
+        val dataSourceFactory = DefaultDataSource.Factory(this)
+            .apply { if (BuildConfig.DEBUG) setTransferListener(NetworkDebugLogger()) }
         val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(MergingMediaSourceFactory(DefaultMediaSourceFactory(this)))
+            .setMediaSourceFactory(MergingMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory)))
             // true = handle audio focus: pause for calls, duck for navigation prompts.
             .setAudioAttributes(MEDIA_AUDIO, true)
             // Pause when headphones are unplugged instead of blasting from the speaker.
@@ -55,6 +61,10 @@ class PlaybackService : MediaSessionService() {
             // Keep the CPU and Wi-Fi awake while playing, so streaming survives the screen turning off.
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        // Debug builds only: Media3's built-in logger (tag EventLogger). Logs BUFFERING/READY with the
+        // playback position and load errors, so freezes line up with the NetDebug download lines.
+        // https://developer.android.com/media/media3/exoplayer/debug-logging
+        if (BuildConfig.DEBUG) player.addAnalyticsListener(EventLogger())
         session = MediaSession.Builder(this, player)
             .setCallback(ResolvingCallback())
             .setSessionActivity(openAppIntent())
@@ -99,7 +109,14 @@ class PlaybackService : MediaSessionService() {
             val result = SettableFuture.create<List<MediaItem>>()
             scope.launch {
                 try {
-                    result.set(mediaItems.map { resolver.resolve(it.mediaId).toMediaItem() })
+                    result.set(
+                        mediaItems.map { item ->
+                            resolver.resolve(item.mediaId).also {
+                                // Which Streams were picked: the first thing to check in a playback bug.
+                                if (BuildConfig.DEBUG) logResolved(it)
+                            }.toMediaItem()
+                        },
+                    )
                 } catch (e: CancellationException) {
                     result.cancel(false)
                     throw e
@@ -114,6 +131,14 @@ class PlaybackService : MediaSessionService() {
             return result
         }
     }
+
+    /** Debug log line naming the Video and its picked Streams, e.g. to spot a wrong audio track. */
+    private fun logResolved(playback: ResolvedPlayback) = Log.d(
+        TAG,
+        "Resolved ${playback.video.id} '${playback.video.title}'" +
+            " | video: ${NetworkDebugLogger.describe(playback.streams.video)}" +
+            " | audio: ${NetworkDebugLogger.describe(playback.streams.audio)}",
+    )
 
     private companion object {
         const val TAG = "PlaybackService"

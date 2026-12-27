@@ -41,6 +41,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG turns on playback debug logging (NetworkDebugLogger); AGP 8+ has it off by default.
+        buildConfig = true
     }
 
     testOptions {

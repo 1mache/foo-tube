@@ -25,27 +25,48 @@ Downloaded the same Stream URLs from a PC on the same Wi-Fi (same public IP):
 
 720p of this Video needs ~0.25 MB/s (160 MB / 635 s); audio ~16 KB/s.
 
-## Update 2026-12-21: stall point depends on Video length
-Phone check after step 3, three Videos:
+## Findings 2026-12-27 (phone log + PC probes)
+Two separate problems. This replaces the "longer Video freezes earlier" idea from 2026-12-21: length
+was a coincidence.
 
-| Video | Length | Result |
-|---|---|---|
-| Song | ~5 min | Never froze |
-| Big Buck Bunny | ~10 min | Froze at 8.5 s again, same as before |
-| Long Video | ~30 min | Froze right at the start |
+### 1. The freeze: ExoPlayer pauses the video download itself
+From the log of `YE7VzlLtp-4` (720p, froze at 8.99 s):
 
-So the longer the file, the earlier the stall. A throttle tied only to playback speed would stall
-every Video at about the same point, so something that grows with file size is involved too.
-Not explained yet. Things to check:
-- Bytes downloaded at the freeze vs. the file's `Content-Length`: is it a fixed byte count, or a
-  share of the file?
-- Whether the 30-min Video had several audio tracks (see
-  [dubbed-audio-track.md](dubbed-audio-track.md)): a talking Video gets dubs, songs and cartoons don't.
-- After fix A, play all three again. If they all play smoothly, the cause was the unbounded request,
-  whatever made it scale with length. If the long one still stalls at the start, look at the first
-  request's size and response.
+| Time | Event |
+|---|---|
+| 16:21:56 | Video and audio downloads start, both held to 2.0x realtime |
+| 16:22:00 | Video reaches 1.0 MB, then almost nothing arrives for ~28 s |
+| 16:22:06 | That first 1 MB is played up: BUFFERING at 8.99 s |
+| 16:22:27 | Audio reaches 1.0 MB |
+| 16:22:29 | Video data flows again: READY |
 
-## Root cause (likely)
+Media3 1.11.1 explains it. After every 1 MB, a progressive download pauses and asks to continue
+([`ProgressiveMediaPeriod`](https://github.com/androidx/media/blob/1.11.1/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/ProgressiveMediaPeriod.java#L1339)).
+With merged video + audio, only the one with less buffered playback time gets a yes
+([`CompositeSequenceableLoader.continueLoading`](https://github.com/androidx/media/blob/1.11.1/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/CompositeSequenceableLoader.java#L116)).
+If audio is slightly behind at that moment, video waits, and the question is asked again only when
+audio finishes its own 1 MB. At 2x speed that takes ~31 s. Normally 1 MB of audio takes a blink, so
+the throttle is what turns this into a freeze.
+
+So the freeze point is "how many seconds of picture fit in the first 1 MB". The song needs only
+13 KB/s of video, so its first 1 MB outlasts the wait. The 30-min Video was probably about to
+freeze: its video download had stopped at 2.1 MB when we switched away.
+
+### 2. HTTP 403: some links only serve the first ~60 s
+`aqz-KE-bpKQ` failed twice with 403 on both Streams. From the PC, 5 of 18 lookups gave such a "bad"
+link, on different Videos; looking the same Video up again often gave a good one. On a bad link:
+- An open-ended request gets 403 at once.
+- Bounded requests work up to ~61 s (video) / ~65 s (audio), then get 403.
+
+Why the platform does this is not proven. Likely it limits clients that send no proof-of-origin
+token (the links have no `pot` parameter):
+[yt-dlp's PO token guide](https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide).
+NewPipe Extractor v0.27.2 (2026-12-19) lists no fix for it.
+
+**Effect on fix A:** chunked requests alone would turn "403 at once" into "dies after a minute".
+Bad links have to be detected and looked up again.
+
+## Root cause (first guess, 2026-12-15; the findings above complete it)
 The platform holds unbounded downloads to ~2x playback speed. ExoPlayer can't build a buffer ahead,
 so it stalls. Any bounded request runs at full speed, and a plain `Range` header is enough (no
 platform-specific parameter). Not yet explained: why the stall lands at exactly 8.5 s. Confirm on
@@ -88,4 +109,11 @@ show it failing, ask "Commit tests?", implement, check on the phone, then ask fo
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 & $adb logcat -c; & $adb shell am start -n dev.mache.player/.MainActivity
 # watch: video freezes ~8 s in, resumes ~25 s later
+```
+
+Debug builds log each download (`NetworkDebugLogger`, tag `NetDebug`), player states (`EventLogger`)
+and the picked Streams (`PlaybackService`). This script installs, opens the app and saves those logs
+to `build/logs/` on the PC:
+```powershell
+.\scripts\playback-logs.ps1
 ```
