@@ -43,8 +43,10 @@ NewPipe Extractor [v0.27.2](https://github.com/TeamNewPipe/NewPipeExtractor/rele
 lists no fix for it.
 
 ## How fix A for the freeze changes this
-With 1 MB requests, a bad link no longer fails at once. It should play for about a minute, then stop
-with the same 403.
+Fix A reads in 1 MB requests. On a bad link (checked from the PC, 2 of 4 lookups were bad):
+- **Normal 720p:** the first ~60 s download fine, then 403. Playback should run about a minute and stop.
+- **Low-bitrate video** (the song `6YpgOFS2-3c`, 13 KB/s): still fails at once. Its first 1 MB holds
+  ~75 s of picture, so the very first request already reaches past the cut-off.
 
 ## Fix options (decision pending)
 

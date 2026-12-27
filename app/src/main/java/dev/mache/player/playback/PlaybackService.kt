@@ -8,6 +8,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -50,8 +51,10 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         // Debug builds log every download (tag NetDebug) to chase playback bugs; release builds don't.
-        val dataSourceFactory = DefaultDataSource.Factory(this)
+        val networkFactory = DefaultDataSource.Factory(this)
             .apply { if (BuildConfig.DEBUG) setTransferListener(NetworkDebugLogger()) }
+        // Small bounded requests avoid the platform's speed limit, which froze playback.
+        val dataSourceFactory = DataSource.Factory { ChunkedDataSource(networkFactory.createDataSource()) }
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(MergingMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory)))
             // true = handle audio focus: pause for calls, duck for navigation prompts.

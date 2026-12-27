@@ -1,7 +1,10 @@
 # Step 2 bug report: playback stalls 8.5 s in
 
-Status: **open, waiting for a fix decision** (2026-12-15). Found while testing step 2 on a real phone
-(Nothing A059P, Android 17). Step 2 committed in f21fff1; the stall is still there after step 3.
+Status: **fixed 2026-12-27 with fix A.** `ChunkedDataSource` reads in 1 MB requests, plugged in by
+`PlaybackService`. Phone check: `aqz-KE-bpKQ` started in 0.5 s and played 61 s with no rebuffering
+(before: froze at 8.5 s for ~24 s). Seeking and other Videos not checked on the phone yet.
+Found 2026-12-15 while testing step 2 on a real phone (Nothing A059P, Android 17).
+The HTTP 403 errors are a separate, open bug: [stream-links-403.md](stream-links-403.md).
 
 ## Symptom
 Every launch, the Video (Big Buck Bunny, `aqz-KE-bpKQ`, 720p video-only + Opus audio, merged) freezes
