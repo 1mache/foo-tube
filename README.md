@@ -20,3 +20,8 @@ Requirements: Android Studio (bundles the JDK), Android SDK with API 37.
 ## License
 
 GPL-3.0, see [LICENSE](LICENSE). Required because NewPipe Extractor is GPL-licensed.
+
+## Credits
+
+- [Flow](https://github.com/Flow-Tube/Flow), Copyright © 2025-2026 A-EDev, GPL-3.0. The recovery from
+  refused stream links (`StreamLinkSwapper`, `RefusedStreamDataSource`) is adapted from its code.

@@ -21,6 +21,7 @@ import com.google.common.util.concurrent.SettableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import dev.mache.player.BuildConfig
 import dev.mache.player.MainActivity
+import dev.mache.player.data.extractor.VideoSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,10 @@ import javax.inject.Inject
 class PlaybackService : MediaSessionService() {
 
     @Inject lateinit var resolver: PlaybackResolver
+    @Inject lateinit var videoSource: VideoSource
+
+    // Lazy because Hilt fills in videoSource only in onCreate.
+    private val linkSwapper by lazy { StreamLinkSwapper(videoSource) }
 
     // Main dispatcher: the session and player must be used from the main thread.
     // Network work inside resolve() moves to IO by itself.
@@ -53,8 +58,11 @@ class PlaybackService : MediaSessionService() {
         // Debug builds log every download (tag NetDebug) to chase playback bugs; release builds don't.
         val networkFactory = DefaultDataSource.Factory(this)
             .apply { if (BuildConfig.DEBUG) setTransferListener(NetworkDebugLogger()) }
-        // Small bounded requests avoid the platform's speed limit, which froze playback.
-        val dataSourceFactory = DataSource.Factory { ChunkedDataSource(networkFactory.createDataSource()) }
+        // Small bounded requests avoid the platform's speed limit, which froze playback. Each one
+        // moves to a new link if the platform refuses the current one.
+        val dataSourceFactory = DataSource.Factory {
+            ChunkedDataSource(RefusedStreamDataSource(networkFactory.createDataSource(), linkSwapper))
+        }
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(MergingMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory)))
             // true = handle audio focus: pause for calls, duck for navigation prompts.
@@ -115,6 +123,7 @@ class PlaybackService : MediaSessionService() {
                     result.set(
                         mediaItems.map { item ->
                             resolver.resolve(item.mediaId).also {
+                                linkSwapper.register(it)
                                 // Which Streams were picked: the first thing to check in a playback bug.
                                 if (BuildConfig.DEBUG) logResolved(it)
                             }.toMediaItem()

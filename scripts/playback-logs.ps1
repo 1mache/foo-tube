@@ -37,7 +37,7 @@ $logFile = Join-Path $logDir "playback-$(Get-Date -Format 'yyyyMMdd-HHmmss').log
 & $adb -d logcat -c # Drop old lines, so the file holds only this run.
 
 # logcat runs until stopped, so it gets its own process that writes straight to the file.
-$logcat = Start-Process $adb -ArgumentList '-d logcat -s NetDebug EventLogger PlaybackService' `
+$logcat = Start-Process $adb -ArgumentList '-d logcat -s NetDebug EventLogger PlaybackService StreamLinkSwapper' `
     -RedirectStandardOutput $logFile -NoNewWindow -PassThru
 try {
     # -S restarts the app if it is already open, so every run begins from the same state.

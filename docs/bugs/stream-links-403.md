@@ -1,6 +1,6 @@
 # Bug: some Videos fail with HTTP 403, or would stop after a minute
 
-Status: **open** (found 2026-12-27). Separate from the freeze in
+Status: **fix written, not yet confirmed on the phone** (found 2026-12-27). Separate from the freeze in
 [step2-playback-stall.md](step2-playback-stall.md).
 
 ## Symptom
@@ -48,7 +48,18 @@ Fix A reads in 1 MB requests. On a bad link (checked from the PC, 2 of 4 lookups
 - **Low-bitrate video** (the song `6YpgOFS2-3c`, 13 KB/s): still fails at once. Its first 1 MB holds
   ~75 s of picture, so the very first request already reaches past the cut-off.
 
-## Fix options (decision pending)
+## Fix: option 2, the way Flow does it
+Chosen 2026-12-27. When a request gets 403, `RefusedStreamDataSource` asks `StreamLinkSwapper` for a
+new link and requests the same bytes there, so the player never sees the refusal. This is only safe
+within the same file, so the old and new link must agree on `itag`, `lmt` (encoding time) and `clen`
+(size). At most 3 lookups per play; after that the error reaches the player as before.
+
+Adapted from [Flow](https://github.com/Flow-Tube/Flow) (GPL-3.0). Its notes blame the visitor ID sent
+with a lookup: some are cut off after a minute, and a new ID works again. NewPipe Extractor requests
+visitor data on every `VISIONOS` lookup, so looking up again should be enough. Flow also switches to
+other clients and makes PO tokens; we do neither.
+
+## Options considered
 
 | | What | Pros | Cons |
 |---|---|---|---|

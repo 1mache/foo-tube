@@ -26,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.InterruptedIOException
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
@@ -116,6 +117,8 @@ class RefusedStreamDataSourceTest {
         assertEquals(status, error.responseCode)
     }
 
+    private fun Thread.isWaiting() = state == Thread.State.WAITING || state == Thread.State.TIMED_WAITING
+
     private fun DataSource.readAll(): ByteArray {
         val out = ByteArrayOutputStream()
         val buffer = ByteArray(4)
@@ -187,13 +190,18 @@ class RefusedStreamDataSourceTest {
         val videoLink = link(0, itag = 136, servesUpTo = 10)
         val audioLink = link(0, itag = 251, servesUpTo = 10)
         val bothRefused = CountDownLatch(2)
+        val downloadThreads = CopyOnWriteArrayList<Thread>()
         val videoSource = FakeVideoSource {
             bothRefused.await(5, SECONDS)
+            // Answer only once both downloads wait, so the second has to join the running lookup.
+            val deadline = System.nanoTime() + SECONDS.toNanos(5)
+            while (!downloadThreads.all { it.isWaiting() } && System.nanoTime() < deadline) Thread.sleep(5)
+            assertTrue("Downloads don't wait for the lookup", downloadThreads.all { it.isWaiting() })
             listOf(link(it, itag = 136), link(it, itag = 251))
         }
         val swapper = swapper(videoSource, videoLink, audioLink)
         // The player downloads picture and sound on two threads.
-        val threads = Executors.newFixedThreadPool(2)
+        val threads = Executors.newFixedThreadPool(2) { task -> Thread(task).also(downloadThreads::add) }
 
         val downloads = listOf(videoLink, audioLink).map { url ->
             threads.submit<ByteArray> {
@@ -222,6 +230,17 @@ class RefusedStreamDataSourceTest {
         assertFailsWith(403, source, chunk(cutOff))
 
         assertEquals(listOf("0: 10-19"), server.requests)
+    }
+
+    @Test
+    fun `a link that does not say which file it is goes to the player without a lookup`() {
+        val nameless = "https://example.com/play?lookup=0&servesUpTo=10"
+        val videoSource = FakeVideoSource { listOf(link(it)) }
+        val source = RefusedStreamDataSource(FakeServer(), swapper(videoSource, nameless))
+
+        assertFailsWith(403, source, chunk(nameless))
+
+        assertEquals(0, videoSource.lookups.get())
     }
 
     @Test
