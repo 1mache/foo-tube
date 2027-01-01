@@ -18,6 +18,10 @@ data object HomeKey : NavKey
 @Serializable
 data object SubscriptionsKey : NavKey
 
+/** The Library tab. */
+@Serializable
+data object LibraryKey : NavKey
+
 /** Search, opened as a page over the current tab. */
 @Serializable
 data object SearchKey : NavKey
@@ -29,6 +33,7 @@ data object SearchKey : NavKey
 enum class Tab(val key: NavKey, @StringRes val label: Int, @DrawableRes val icon: Int) {
     Home(HomeKey, R.string.tab_home, R.drawable.ic_home),
     Subscriptions(SubscriptionsKey, R.string.tab_subscriptions, R.drawable.ic_subscriptions),
+    Library(LibraryKey, R.string.tab_library, R.drawable.ic_video_library),
 }
 
 /** Switches to [tab], closing every page open over the old one. Home stays underneath. */

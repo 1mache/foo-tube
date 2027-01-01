@@ -236,6 +236,22 @@ class FooTubeAppTest {
         tab("Subscriptions").assertIsSelected()
     }
 
+    /** Same for a page over a tab: both must come back, so back still leads to the tab. */
+    @Test
+    fun searchOverLibrarySurvivesTheAppBeingKilled() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { App() }
+        tab("Library").performClick()
+        openSearch()
+        assertOnSearch()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertOnSearch()
+        pressBack()
+        assertOnLibrary()
+    }
+
     private fun startApp() = composeRule.setContent { App() }
 
     @Composable

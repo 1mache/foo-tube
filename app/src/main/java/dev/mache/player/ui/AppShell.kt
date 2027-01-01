@@ -27,6 +27,7 @@ import androidx.navigation3.ui.NavDisplay
 import dev.mache.player.R
 import dev.mache.player.ui.components.Message
 import dev.mache.player.ui.navigation.HomeKey
+import dev.mache.player.ui.navigation.LibraryKey
 import dev.mache.player.ui.navigation.SearchKey
 import dev.mache.player.ui.navigation.SubscriptionsKey
 import dev.mache.player.ui.navigation.Tab
@@ -82,6 +83,12 @@ fun AppShell(searchViewModel: SearchViewModel, onPlay: (videoId: String) -> Unit
                     TabScreen(Tab.Subscriptions, onSearch = startSearch) {
                         // Placeholder until the Channel list (step 8).
                         Message(stringResource(R.string.subscriptions_empty))
+                    }
+                }
+                entry<LibraryKey> {
+                    TabScreen(Tab.Library, onSearch = startSearch) {
+                        // Placeholder until History and Playlists (step 6).
+                        Message(stringResource(R.string.library_empty))
                     }
                 }
                 entry<SearchKey> {
