@@ -13,6 +13,8 @@ coreKtx = "1.19.1"
 activityCompose = "1.13.0"
 lifecycle = "2.11.1"
 composeBom = "2026.12.00"
+# Navigation between screens (docs/adr/0002). Latest stable (1.3 is still alpha).
+navigation3 = "1.2.2"
 
 junit = "4.13.2"
 robolectric = "4.18.1"
@@ -41,6 +43,10 @@ androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "u
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+
+# runtime: the back stack and its keys. ui: NavDisplay, which draws the top screen and handles back.
+androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "navigation3" }
+androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-ui", version.ref = "navigation3" }
 
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
 hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
@@ -72,5 +78,7 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 # AGP 9 compiles Kotlin itself ("built-in Kotlin"), so there is no kotlin-android plugin.
 # The Compose compiler plugin ships with Kotlin and must match its version.
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+# Generates the code that saves screen keys (@Serializable). Ships with Kotlin, so same version.
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }

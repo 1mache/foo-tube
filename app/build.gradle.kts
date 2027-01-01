@@ -2,6 +2,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization) // Saves the open screens when Android kills the app.
     alias(libs.plugins.ksp) // Runs Hilt's annotation processor (generates the DI code).
     alias(libs.plugins.hilt)
 }
@@ -73,6 +74,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling) // Powers @Preview in Android Studio.
+
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
