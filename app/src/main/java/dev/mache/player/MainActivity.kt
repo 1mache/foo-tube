@@ -2,9 +2,11 @@ package dev.mache.player
 
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -49,7 +51,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Draw behind the status and navigation bars (the default from Android 15 on anyway).
         // Screens must pad for the bars themselves; the step 4 shell's Scaffold does that.
-        enableEdgeToEdge()
+        //
+        // Light bar icons (clock, battery) always, because the app is dark by default. Without this
+        // they follow the phone's own theme and turn black on black when that is light.
+        // ponytail: fixed to dark; step 12's theme setting must pick the style too.
+        val darkBars = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = darkBars, navigationBarStyle = darkBars)
         showPlayer = savedInstanceState?.getBoolean(KEY_SHOW_PLAYER) ?: intent.opensPlayer()
         setContent {
             FooTubeApp(

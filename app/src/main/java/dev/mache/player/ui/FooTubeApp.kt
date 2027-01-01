@@ -2,7 +2,6 @@ package dev.mache.player.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -10,6 +9,7 @@ import androidx.media3.common.Player
 import dev.mache.player.ui.player.PlayerScreen
 import dev.mache.player.ui.search.SearchScreen
 import dev.mache.player.ui.search.SearchViewModel
+import dev.mache.player.ui.theme.FooTubeTheme
 
 /**
  * Root Composable: everything the user sees starts here.
@@ -34,7 +34,7 @@ fun FooTubeApp(
     onPlay: (videoId: String) -> Unit = {},
     onClosePlayer: () -> Unit = {},
 ) {
-    MaterialTheme {
+    FooTubeTheme {
         // Surface paints the theme's background color; without it the window stays blank.
         Surface(modifier = Modifier.fillMaxSize()) {
             if (showPlayer) {
