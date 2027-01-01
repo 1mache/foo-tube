@@ -4,6 +4,12 @@
     <string name="app_name">FooTube</string>
     <!-- Shown while the player screen connects to the playback service. -->
     <string name="player_loading">Loading player…</string>
+    <!-- App shell (step 4). -->
+    <string name="tab_home">Home</string>
+    <string name="home_empty">New Videos from your Subscriptions will show up here</string>
+    <!-- Read aloud by screen readers for the icon buttons. -->
+    <string name="open_search">Search</string>
+    <string name="back">Back</string>
     <!-- Search screen (step 3). -->
     <string name="search_hint">Search</string>
     <string name="search_idle">Search for Videos, music and podcasts</string>

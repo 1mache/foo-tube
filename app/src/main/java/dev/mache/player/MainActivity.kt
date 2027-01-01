@@ -29,7 +29,8 @@ import dev.mache.player.ui.search.SearchViewModel
 /**
  * The app's only activity (single-activity architecture). It hosts Compose, and connects to
  * [PlaybackService] while visible: screens get the resulting controller as a parameter.
- * It also decides which screen shows (search or player) until step 4's navigation takes over.
+ * It also decides whether the player or the app shell shows: the player is not in the back stack
+ * (docs/adr/0002-navigation-3.md).
  *
  * @AndroidEntryPoint lets Hilt inject into this activity and the ViewModels it creates.
  */

@@ -4,23 +4,24 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.media3.common.Player
 import dev.mache.player.ui.player.PlayerScreen
-import dev.mache.player.ui.search.SearchScreen
 import dev.mache.player.ui.search.SearchViewModel
 import dev.mache.player.ui.theme.FooTubeTheme
 
 /**
  * Root Composable: everything the user sees starts here.
  *
- * Step 3: two screens, search and the player, switched by [showPlayer]. Back on the player returns
- * to search and playback keeps going (SPEC "Navigation and playback UI").
- * ponytail: a boolean instead of a navigation library; step 4's shell picks the real one.
+ * Shows either the player or the [AppShell] with all other screens, switched by [showPlayer]. Back
+ * on the player returns to the screen it was opened from, and playback keeps going (SPEC
+ * "Navigation and playback UI"). The player is not in the shell's back stack because the
+ * notification can open it from anywhere, and step 13 shrinks it to a bar over the tabs.
  *
  * @param player connection to the playback service; null until connected.
  * @param playerError why the current Video failed to load, if it did.
- * @param showPlayer true shows the player, false the search screen. Owned by the activity, so the
+ * @param showPlayer true shows the player, false the shell. Owned by the activity, so the
  *   notification tap can open the player.
  * @param onPlay a search result was tapped: play it and show the player.
  * @param onClosePlayer back was pressed on the player.
@@ -34,6 +35,10 @@ fun FooTubeApp(
     onPlay: (videoId: String) -> Unit = {},
     onClosePlayer: () -> Unit = {},
 ) {
+    // Keeps the shell's open screens and scroll positions while the player replaces it. Compose
+    // forgets the state of anything it stops drawing, so back would land on Home.
+    val shellState = rememberSaveableStateHolder()
+
     FooTubeTheme {
         // Surface paints the theme's background color; without it the window stays blank.
         Surface(modifier = Modifier.fillMaxSize()) {
@@ -41,7 +46,9 @@ fun FooTubeApp(
                 BackHandler(onBack = onClosePlayer)
                 PlayerScreen(player = player, error = playerError)
             } else {
-                SearchScreen(viewModel = searchViewModel, onPlay = onPlay)
+                shellState.SaveableStateProvider(key = "shell") {
+                    AppShell(searchViewModel = searchViewModel, onPlay = onPlay)
+                }
             }
         }
     }

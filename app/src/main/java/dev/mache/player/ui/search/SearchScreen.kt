@@ -2,7 +2,6 @@ package dev.mache.player.ui.search
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,8 +11,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,10 +22,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -33,6 +33,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mache.player.R
 import dev.mache.player.data.extractor.ExtractionError
 import dev.mache.player.domain.model.VideoItem
+import dev.mache.player.ui.components.Centered
+import dev.mache.player.ui.components.Message
 import dev.mache.player.ui.components.VideoCard
 
 /**
@@ -41,9 +43,15 @@ import dev.mache.player.ui.components.VideoCard
  * taps; the logic lives in [SearchViewModel].
  *
  * @param onPlay called with a Video's ID when its card is tapped.
+ * @param onBack the back arrow in the field was tapped.
  */
 @Composable
-fun SearchScreen(viewModel: SearchViewModel, onPlay: (videoId: String) -> Unit, modifier: Modifier = Modifier) {
+fun SearchScreen(
+    viewModel: SearchViewModel,
+    onPlay: (videoId: String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     // collectAsStateWithLifecycle stops collecting while the app is in the background.
     val query by viewModel.query.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
@@ -63,6 +71,11 @@ fun SearchScreen(viewModel: SearchViewModel, onPlay: (videoId: String) -> Unit, 
             value = query,
             onValueChange = viewModel::onQueryChange,
             placeholder = { Text(stringResource(R.string.search_hint)) },
+            leadingIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+                }
+            },
             singleLine = true,
             // The keyboard shows a search key; pressing it submits.
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -131,23 +144,6 @@ private fun ResultList(state: SearchUiState.Results, onPlay: (String) -> Unit, o
             }
         }
     }
-}
-
-/** A centered line of text, with a retry button under it when [onRetry] is given. */
-@Composable
-private fun Message(text: String, onRetry: (() -> Unit)? = null) {
-    Centered(Modifier.padding(24.dp)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text)
-            onRetry?.let { Button(onClick = it, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.retry)) } }
-        }
-    }
-}
-
-/** Centers [content] horizontally across the full width. */
-@Composable
-private fun Centered(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
 }
 
 /** One message per error kind (user story 12). Sealed class, so a new kind won't compile until handled here. */

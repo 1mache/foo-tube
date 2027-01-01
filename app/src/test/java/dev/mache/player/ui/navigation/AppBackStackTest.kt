@@ -27,4 +27,21 @@ class AppBackStackTest {
 
         assertEquals(listOf(HomeKey, SearchKey), stack)
     }
+
+    @Test
+    fun `back closes the top screen`() {
+        stack.openSearch()
+
+        stack.goBack()
+
+        assertEquals(listOf(HomeKey), stack)
+    }
+
+    /** A fast double tap on the back arrow lands here: the second tap has only Home left. */
+    @Test
+    fun `back never removes Home`() {
+        stack.goBack()
+
+        assertEquals(listOf(HomeKey), stack)
+    }
 }

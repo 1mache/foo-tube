@@ -119,7 +119,7 @@ A single-activity Compose app that pulls Video data through NewPipe Extractor an
 |---|---|
 | Language | Kotlin, coroutines and Flow |
 | Build | Gradle Kotlin DSL, version catalog, wrapper committed. Every version pinned, no `+` |
-| UI | Jetpack Compose, Material 3, Navigation Compose |
+| UI | Jetpack Compose, Material 3, Navigation 3 ([ADR 0002](docs/adr/0002-navigation-3.md)) |
 | Architecture | Single activity, MVVM: Compose screen → ViewModel (StateFlow of UI state) → Repository → data source |
 | DI | Hilt |
 | Playback | AndroidX Media3: ExoPlayer, `MediaSessionService` |
