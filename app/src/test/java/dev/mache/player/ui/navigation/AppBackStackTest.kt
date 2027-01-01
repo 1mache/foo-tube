@@ -44,4 +44,43 @@ class AppBackStackTest {
 
         assertEquals(listOf(HomeKey), stack)
     }
+
+    @Test
+    fun `a tab opens over Home`() {
+        stack.selectTab(Tab.Subscriptions)
+
+        assertEquals(listOf(HomeKey, SubscriptionsKey), stack)
+    }
+
+    @Test
+    fun `selecting Home closes the other tab`() {
+        stack.selectTab(Tab.Subscriptions)
+
+        stack.selectTab(Tab.Home)
+
+        assertEquals(listOf(HomeKey), stack)
+    }
+
+    @Test
+    fun `selecting the current tab again closes the page over it`() {
+        stack.selectTab(Tab.Subscriptions)
+        stack.openSearch()
+
+        stack.selectTab(Tab.Subscriptions)
+
+        assertEquals(listOf(HomeKey, SubscriptionsKey), stack)
+    }
+
+    @Test
+    fun `the app starts in the Home tab`() {
+        assertEquals(Tab.Home, stack.currentTab())
+    }
+
+    @Test
+    fun `search belongs to the tab it was opened from`() {
+        stack.selectTab(Tab.Subscriptions)
+        stack.openSearch()
+
+        assertEquals(Tab.Subscriptions, stack.currentTab())
+    }
 }

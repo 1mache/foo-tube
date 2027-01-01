@@ -11,9 +11,27 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object HomeKey : NavKey
 
+/** The Subscriptions tab. */
+@Serializable
+data object SubscriptionsKey : NavKey
+
 /** Search, opened as a page over the current tab. */
 @Serializable
 data object SearchKey : NavKey
+
+/** The bottom bar's tabs, in the order they show. [key] is the tab's own screen. */
+enum class Tab(val key: NavKey) {
+    Home(HomeKey),
+    Subscriptions(SubscriptionsKey),
+}
+
+/** Switches to [tab], closing every page open over the old one. Home stays underneath. */
+fun MutableList<NavKey>.selectTab(tab: Tab) {
+    TODO("Step 4, feature 3")
+}
+
+/** The tab the user is in, also while a page such as Search is open over it. */
+fun List<NavKey>.currentTab(): Tab = TODO("Step 4, feature 3")
 
 /** Opens Search on top of the current screen. Does nothing if Search is already showing. */
 fun MutableList<NavKey>.openSearch() {

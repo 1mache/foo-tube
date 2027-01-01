@@ -1,10 +1,16 @@
 package dev.mache.player.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -91,13 +97,77 @@ class FooTubeAppTest {
         assertOnSearch()
     }
 
-    private fun startApp() = composeRule.setContent {
-        FooTubeApp(
-            searchViewModel = SearchViewModel(FakeSearchSource()),
-            showPlayer = showPlayer,
-            onClosePlayer = { showPlayer = false },
-        )
+    @Test
+    fun subscriptionsTabOpensAndIsHighlighted() {
+        startApp()
+        tab("Home").assertIsSelected()
+
+        tab("Subscriptions").performClick()
+
+        assertOnSubscriptions()
+        tab("Subscriptions").assertIsSelected()
+        tab("Home").assertIsNotSelected()
     }
+
+    @Test
+    fun backOnSubscriptionsReturnsHome() {
+        startApp()
+        tab("Subscriptions").performClick()
+
+        pressBack()
+
+        assertOnHome()
+        tab("Home").assertIsSelected()
+    }
+
+    @Test
+    fun backOnSearchReturnsToTheTabItWasOpenedFrom() {
+        startApp()
+        tab("Subscriptions").performClick()
+        openSearch()
+        assertOnSearch()
+        tab("Subscriptions").assertIsSelected()
+
+        pressBack()
+
+        assertOnSubscriptions()
+    }
+
+    @Test
+    fun playerHidesTheBottomBar() {
+        startApp()
+        tab("Home").assertIsDisplayed()
+
+        showPlayer = true
+
+        tab("Home").assertDoesNotExist()
+    }
+
+    /** Android may kill the app in the background; reopening it must land on the same tab. */
+    @Test
+    fun openTabSurvivesTheAppBeingKilled() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { App() }
+        tab("Subscriptions").performClick()
+        assertOnSubscriptions()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertOnSubscriptions()
+        tab("Subscriptions").assertIsSelected()
+    }
+
+    private fun startApp() = composeRule.setContent { App() }
+
+    @Composable
+    private fun App() = FooTubeApp(
+        searchViewModel = SearchViewModel(FakeSearchSource()),
+        showPlayer = showPlayer,
+        onClosePlayer = { showPlayer = false },
+    )
+
+    /** A tab in the bottom bar. Selectable tells it apart from the same word in the top bar. */
+    private fun tab(name: String) = composeRule.onNode(hasText(name) and isSelectable())
 
     private fun openSearch() {
         composeRule.onNodeWithContentDescription("Search").performClick()
@@ -111,6 +181,10 @@ class FooTubeAppTest {
 
     private fun assertOnHome() {
         composeRule.onNodeWithText("New Videos from your Subscriptions will show up here").assertIsDisplayed()
+    }
+
+    private fun assertOnSubscriptions() {
+        composeRule.onNodeWithText("Channels you subscribe to will show up here").assertIsDisplayed()
     }
 
     /** The empty search field shows its hint. */
