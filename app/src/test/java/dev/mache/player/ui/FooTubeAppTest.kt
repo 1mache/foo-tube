@@ -171,6 +171,48 @@ class FooTubeAppTest {
     }
 
     @Test
+    fun libraryTabOpensAndIsHighlighted() {
+        startApp()
+
+        tab("Library").performClick()
+
+        assertOnLibrary()
+        tab("Library").assertIsSelected()
+        tab("Home").assertIsNotSelected()
+    }
+
+    /** User story 23: back from any tab goes to Home, not through the tabs visited before. */
+    @Test
+    fun backOnLibrarySkipsTheTabVisitedBefore() {
+        startApp()
+        tab("Subscriptions").performClick()
+        tab("Library").performClick()
+
+        pressBack()
+
+        assertOnHome()
+    }
+
+    /** SPEC step 4: every tab is reachable, from every other tab. */
+    @Test
+    fun everyTabIsReachableFromTheOthers() {
+        startApp()
+
+        tab("Library").performClick()
+        assertOnLibrary()
+        tab("Subscriptions").performClick()
+        assertOnSubscriptions()
+        tab("Library").performClick()
+        assertOnLibrary()
+        tab("Home").performClick()
+        assertOnHome()
+        tab("Subscriptions").performClick()
+        assertOnSubscriptions()
+        tab("Home").performClick()
+        assertOnHome()
+    }
+
+    @Test
     fun playerHidesTheBottomBar() {
         startApp()
         tab("Home").assertIsDisplayed()
@@ -228,6 +270,10 @@ class FooTubeAppTest {
 
     private fun assertOnSubscriptions() {
         composeRule.onNodeWithText("Channels you subscribe to will show up here").assertIsDisplayed()
+    }
+
+    private fun assertOnLibrary() {
+        composeRule.onNodeWithText("Your History and Playlists will show up here").assertIsDisplayed()
     }
 
     /** The empty search field shows its hint. */
