@@ -104,6 +104,7 @@ class FooTubeAppTest {
     }
 
     private fun pressBack() {
+        composeRule.waitForIdle() // Let the last tap take effect first, as it would for a person.
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
     }
