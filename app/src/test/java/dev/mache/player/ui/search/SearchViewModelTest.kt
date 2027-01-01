@@ -47,6 +47,33 @@ class SearchViewModelTest {
         assertEquals(emptyList<String>(), vm.suggestions.value)
     }
 
+    // --- Clearing ---
+
+    @Test
+    fun `clear empties the query and the results`() = runTest {
+        val vm = SearchViewModel(FakeSearchSource(pages = mapOf("cats" to listOf(page1))))
+        vm.search("cats")
+        advanceUntilIdle()
+        assertTrue(vm.state.value is SearchUiState.Results)
+
+        vm.clear()
+
+        assertEquals("", vm.query.value)
+        assertEquals(SearchUiState.Idle, vm.state.value)
+    }
+
+    @Test
+    fun `clear stops a search still loading, so old results can't show up late`() = runTest {
+        val vm = SearchViewModel(FakeSearchSource(pages = mapOf("cats" to listOf(page1))))
+        vm.search("cats")
+        assertEquals(SearchUiState.Loading, vm.state.value)
+
+        vm.clear()
+        advanceUntilIdle()
+
+        assertEquals(SearchUiState.Idle, vm.state.value)
+    }
+
     // --- Suggestions ---
 
     @Test

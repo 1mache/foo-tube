@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -15,9 +16,12 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.mache.player.ui.search.FakeSearchSource
 import dev.mache.player.ui.search.SearchViewModel
+import dev.mache.player.ui.search.videoItem
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,6 +40,11 @@ class FooTubeAppTest {
 
     /** Stands in for MainActivity, which owns whether the player shows. */
     private var showPlayer by mutableStateOf(false)
+
+    /** Also MainActivity's, so one instance lives through the whole test. Answers right away. */
+    private val searchViewModel = SearchViewModel(
+        FakeSearchSource(pages = mapOf("cats" to listOf(listOf(videoItem("1")))), latencyMs = 0),
+    )
 
     @Test
     fun opensOnHome() {
@@ -95,6 +104,34 @@ class FooTubeAppTest {
         pressBack()
 
         assertOnSearch()
+    }
+
+    @Test
+    fun searchIconStartsACleanSearch() {
+        startApp()
+        openSearch()
+        searchFor("cats")
+        composeRule.onNodeWithText("Video 1").assertIsDisplayed()
+        pressBack()
+
+        openSearch()
+
+        assertOnSearch()
+        composeRule.onNodeWithText("Video 1").assertDoesNotExist()
+    }
+
+    /** Only the search icon starts over. Coming back from a Video keeps the results. */
+    @Test
+    fun closingThePlayerKeepsTheSearchResults() {
+        startApp()
+        openSearch()
+        searchFor("cats")
+
+        showPlayer = true
+        composeRule.onNodeWithText("Loading player…").assertIsDisplayed()
+        pressBack()
+
+        composeRule.onNodeWithText("Video 1").assertIsDisplayed()
     }
 
     @Test
@@ -161,7 +198,7 @@ class FooTubeAppTest {
 
     @Composable
     private fun App() = FooTubeApp(
-        searchViewModel = SearchViewModel(FakeSearchSource()),
+        searchViewModel = searchViewModel,
         showPlayer = showPlayer,
         onClosePlayer = { showPlayer = false },
     )
@@ -171,6 +208,12 @@ class FooTubeAppTest {
 
     private fun openSearch() {
         composeRule.onNodeWithContentDescription("Search").performClick()
+    }
+
+    /** Types [query] and presses the keyboard's search key. */
+    private fun searchFor(query: String) {
+        composeRule.onNode(hasSetTextAction()).performTextInput(query)
+        composeRule.onNode(hasSetTextAction()).performImeAction()
     }
 
     private fun pressBack() {

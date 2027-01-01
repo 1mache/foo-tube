@@ -1,6 +1,9 @@
 package dev.mache.player.ui.navigation
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.navigation3.runtime.NavKey
+import dev.mache.player.R
 import kotlinx.serialization.Serializable
 
 // The back stack is the list of open screens: the last one shows, and back removes it. Each screen
@@ -19,19 +22,26 @@ data object SubscriptionsKey : NavKey
 @Serializable
 data object SearchKey : NavKey
 
-/** The bottom bar's tabs, in the order they show. [key] is the tab's own screen. */
-enum class Tab(val key: NavKey) {
-    Home(HomeKey),
-    Subscriptions(SubscriptionsKey),
+/**
+ * The bottom bar's tabs, in the order they show. [key] is the tab's own screen.
+ * Home must stay first: [currentTab] depends on it.
+ */
+enum class Tab(val key: NavKey, @StringRes val label: Int, @DrawableRes val icon: Int) {
+    Home(HomeKey, R.string.tab_home, R.drawable.ic_home),
+    Subscriptions(SubscriptionsKey, R.string.tab_subscriptions, R.drawable.ic_subscriptions),
 }
 
 /** Switches to [tab], closing every page open over the old one. Home stays underneath. */
 fun MutableList<NavKey>.selectTab(tab: Tab) {
-    TODO("Step 4, feature 3")
+    while (size > 1) goBack()
+    if (tab != Tab.Home) add(tab.key)
 }
 
 /** The tab the user is in, also while a page such as Search is open over it. */
-fun List<NavKey>.currentTab(): Tab = TODO("Step 4, feature 3")
+fun List<NavKey>.currentTab(): Tab =
+    // Home is always in the stack, with at most one other tab over it. Home is also first in Tab,
+    // so the last match is the other tab if there is one.
+    Tab.entries.last { it.key in this }
 
 /** Opens Search on top of the current screen. Does nothing if Search is already showing. */
 fun MutableList<NavKey>.openSearch() {

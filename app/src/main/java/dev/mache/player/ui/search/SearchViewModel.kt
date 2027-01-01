@@ -69,6 +69,16 @@ class SearchViewModel @Inject constructor(
         loadFirstPage(query)
     }
 
+    /**
+     * Empties the field and the results, for a new search. Needed because this ViewModel lives as
+     * long as the activity, so closing the search screen doesn't reset it.
+     */
+    fun clear() {
+        loadJob?.cancel() // Or a slow search would put its results on the empty screen.
+        _query.value = ""
+        _state.value = SearchUiState.Idle
+    }
+
     /** Runs the last search again, after it failed. */
     fun retry() {
         searchedQuery?.let(::loadFirstPage)
