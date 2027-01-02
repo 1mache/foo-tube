@@ -3,8 +3,10 @@ package dev.mache.player.ui.player
 import app.cash.turbine.test
 import dev.mache.player.MainDispatcherRule
 import dev.mache.player.data.extractor.ExtractionError
+import dev.mache.player.domain.StreamPreference
 import dev.mache.player.playback.FakeVideoSource
 import dev.mache.player.playback.PlaybackResolver
+import dev.mache.player.playback.streamsIn
 import dev.mache.player.playback.testVideo
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -57,6 +59,31 @@ class WatchViewModelTest {
             resolver.resolve("a")
             assertEquals(WatchUiState.Loading, awaitItem())
             assertEquals(WatchUiState.Details(video), awaitItem())
+        }
+    }
+
+    @Test
+    fun `offers the Video's qualities and marks the one playing`() = runTest {
+        val resolver = PlaybackResolver(FakeVideoSource(testVideo("a", streams = streamsIn(1080, 720, 360))))
+
+        WatchViewModel(resolver).options.test {
+            assertEquals(WatchOptions(), awaitItem())
+            resolver.resolve("a")
+            assertEquals(WatchOptions(qualities = listOf(1080, 720, 360), quality = 720), awaitItem())
+
+            resolver.changePreference(StreamPreference(maxHeight = 360))
+            assertEquals(WatchOptions(qualities = listOf(1080, 720, 360), quality = 360), awaitItem())
+        }
+    }
+
+    /** What plays, not what was asked for: this Video has no 720p. */
+    @Test
+    fun `marks the quality that plays when the preferred one is missing`() = runTest {
+        val resolver = PlaybackResolver(FakeVideoSource(testVideo("a", streams = streamsIn(1080, 480))))
+        resolver.resolve("a")
+
+        WatchViewModel(resolver).options.test {
+            assertEquals(480, expectMostRecentItem().quality)
         }
     }
 }

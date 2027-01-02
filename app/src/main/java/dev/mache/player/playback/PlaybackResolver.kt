@@ -67,7 +67,7 @@ class PlaybackResolver(
             if (keptVideo == null) recentVideos.add(video)
             // Returning it would put this Video in the player under the newer one's details.
             if (request != latestRequest) throw CancellationException("A newer Video was asked for")
-            _state.value = PlaybackState.Ready(playback)
+            _state.value = PlaybackState.Ready(playback, preference)
             return playback
         } catch (e: CancellationException) {
             throw e // The service stopped or a newer Video took over. Nothing went wrong with this one.
@@ -76,6 +76,9 @@ class PlaybackResolver(
             throw e
         }
     }
+
+    /** Picks other Streams of the Video that is playing; null if there is nothing to change. */
+    fun changePreference(preference: StreamPreference): ResolvedPlayback? = TODO("step 5, feature 4")
 
     /**
      * Drops the kept copy of a Video, so opening it again looks it up. For when playback broke down:

@@ -33,6 +33,11 @@ class FakeVideoSource(
     }
 }
 
+/** One silent video Stream per height, plus sound: how the platform serves most Videos. */
+fun streamsIn(vararg heights: Int): List<Stream> =
+    heights.map { Stream("video-$it", Stream.Kind.VIDEO_ONLY, it, 2500, "video/mp4") } +
+        Stream("audio", Stream.Kind.AUDIO_ONLY, null, 128, "audio/mp4")
+
 /** A Video that can play, with just enough filled in to tell Videos apart. */
 fun testVideo(
     id: String,

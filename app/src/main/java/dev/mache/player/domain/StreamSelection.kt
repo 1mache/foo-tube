@@ -26,6 +26,12 @@ data class SelectedStreams(
     val audio: Stream?,
 )
 
+/** The heights the viewer can choose from, highest first. */
+fun availableHeights(streams: List<Stream>): List<Int> = TODO("step 5, feature 4")
+
+/** What to play the next Video with, after one played with [current]. */
+fun preferenceForNextVideo(current: StreamPreference): StreamPreference = TODO("step 5, feature 4")
+
 /** Thrown when a Video has no Stream that can play under the given preference. */
 class NoPlayableStreamException(message: String) : Exception(message)
 

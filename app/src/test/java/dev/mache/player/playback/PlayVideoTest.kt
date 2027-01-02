@@ -93,4 +93,46 @@ class PlayVideoTest {
         verify(exactly = 0) { player.setMediaItem(any<MediaItem>()) }
         verify { player.play() }
     }
+
+    // --- Changing Streams mid-Video ---
+
+    @Test
+    fun swappingStreamsKeepsTheQueueAndThePosition() {
+        var position = 65_000L
+        val player = mockk<Player>(relaxed = true) {
+            every { currentMediaItemIndex } returns 2
+            every { currentPosition } answers { position }
+            // As in ExoPlayer: the new item starts from the beginning.
+            every { replaceMediaItem(any(), any()) } answers { position = 0 }
+        }
+        val other = MediaItem.fromUri("https://example.com/360p")
+
+        player.swapCurrentItem(other)
+
+        verifyOrder {
+            player.replaceMediaItem(2, other)
+            player.seekTo(2, 65_000L)
+        }
+    }
+
+    /** A paused Video must stay paused. */
+    @Test
+    fun swappingStreamsDoesNotStartPlayback() {
+        val player = player(loaded = "a", state = Player.STATE_READY)
+
+        player.swapCurrentItem(MediaItem.fromUri("https://example.com/360p"))
+
+        verify(exactly = 0) { player.play() }
+        verify(exactly = 0) { player.playWhenReady = any() }
+    }
+
+    /** After an error the player is idle and needs a push: a lower quality may be the way out. */
+    @Test
+    fun swappingStreamsRecoversFromAnError() {
+        val player = player(loaded = "a", state = Player.STATE_IDLE)
+
+        player.swapCurrentItem(MediaItem.fromUri("https://example.com/360p"))
+
+        verify { player.prepare() }
+    }
 }

@@ -24,6 +24,9 @@ class WatchViewModel @Inject constructor(resolver: PlaybackResolver) : ViewModel
         .map { it.toUiState() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), resolver.state.value.toUiState())
 
+    /** What can be changed about how the Video plays. */
+    val options: StateFlow<WatchOptions> by lazy { TODO("step 5, feature 4") }
+
     private fun PlaybackState.toUiState(): WatchUiState = when (this) {
         PlaybackState.Idle, is PlaybackState.Loading -> WatchUiState.Loading
         is PlaybackState.Ready -> WatchUiState.Details(playback.video)

@@ -1,0 +1,72 @@
+package dev.mache.player.playback
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.mache.player.data.extractor.ExtractionError
+import dev.mache.player.domain.StreamPreference
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** User story 7: changing the quality of the Video that is playing. Robolectric, because of Bundle. */
+@RunWith(AndroidJUnit4::class)
+class PlaybackPreferenceTest {
+
+    private val source = FakeVideoSource(
+        testVideo("a", streams = streamsIn(1080, 720, 360)),
+        testVideo("b", streams = streamsIn(1080, 720, 360)),
+    )
+    private val resolver = PlaybackResolver(source)
+    private val in360p = StreamPreference(maxHeight = 360)
+
+    @Test
+    fun `picks other Streams of the same Video without a lookup`() = runTest {
+        resolver.resolve("a")
+
+        val changed = resolver.changePreference(in360p)
+
+        assertEquals("a", changed?.video?.id)
+        assertEquals(360, changed?.streams?.video?.height)
+        assertEquals(PlaybackState.Ready(changed!!, in360p), resolver.state.value)
+        assertEquals(listOf("a"), source.lookups)
+    }
+
+    /** Swapping would only interrupt playback. */
+    @Test
+    fun `picking the quality that already plays changes nothing`() = runTest {
+        resolver.resolve("a")
+
+        assertNull(resolver.changePreference(StreamPreference(maxHeight = 720)))
+    }
+
+    @Test
+    fun `does nothing when no Video is playing`() = runTest {
+        assertNull(resolver.changePreference(in360p))
+        assertEquals(PlaybackState.Idle, resolver.state.value)
+
+        val error = ExtractionError.Network()
+        source.error = error
+        runCatching { resolver.resolve("a") }
+        assertNull(resolver.changePreference(in360p))
+        assertEquals(PlaybackState.Failed("a", error), resolver.state.value)
+    }
+
+    @Test
+    fun `the next Video is back at 720p`() = runTest {
+        resolver.resolve("a")
+        resolver.changePreference(in360p)
+
+        assertEquals(720, resolver.resolve("b").streams.video?.height)
+        // Also one that comes from the cache.
+        assertEquals(720, resolver.resolve("a").streams.video?.height)
+    }
+
+    /** The choice travels to the service as a Bundle, Android's format for data between processes. */
+    @Test
+    fun `a preference survives the trip to the service`() {
+        listOf(in360p, StreamPreference(maxHeight = 1080, audioOnly = true)).forEach {
+            assertEquals(it, it.toBundle().toStreamPreference())
+        }
+    }
+}

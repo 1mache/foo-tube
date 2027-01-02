@@ -81,6 +81,29 @@ class WatchScreenTest {
         assertEquals(listOf("3"), played)
     }
 
+    /** User story 7. The button shows what plays now; the menu offers the rest. */
+    @Test
+    fun qualityMenuOffersTheVideosQualities() {
+        val picked = mutableListOf<Int>()
+        composeRule.setContent {
+            WatchScreen(
+                state = WatchUiState.Details(testVideo("1")),
+                player = null,
+                onPlay = {},
+                options = WatchOptions(qualities = listOf(1080, 720, 360), quality = 720),
+                onSelectQuality = { picked += it },
+            )
+        }
+        composeRule.onNodeWithText("360p").assertDoesNotExist()
+
+        composeRule.onNodeWithText("720p").performClick()
+        composeRule.onNodeWithText("1080p").assertIsDisplayed()
+        composeRule.onNodeWithText("360p").performClick()
+
+        assertEquals(listOf(360), picked)
+        composeRule.onNodeWithText("1080p").assertDoesNotExist() // Picking closes the menu.
+    }
+
     @Test
     fun errorSaysWhyAndRetryPlaysTheVideoAgain() {
         show(WatchUiState.Error("abc", ExtractionError.AgeRestricted()))

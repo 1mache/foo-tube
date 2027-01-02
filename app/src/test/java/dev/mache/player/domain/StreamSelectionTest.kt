@@ -154,4 +154,32 @@ class StreamSelectionTest {
     fun `audio-only without any audio Stream is a clear error`() {
         selectStreams(listOf(videoOnly(720)), StreamPreference(maxHeight = 720, audioOnly = true))
     }
+
+    // --- Choosing a quality (step 5) ---
+
+    @Test
+    fun `available heights are listed once, highest first`() {
+        val streams = listOf(videoOnly(360), videoOnly(1080, 4000), videoOnly(1080, 2000), muxed(360), audio(128))
+
+        assertEquals(listOf(1080, 360), availableHeights(streams))
+    }
+
+    /** A silent picture is never picked, so offering it would be a choice that does nothing. */
+    @Test
+    fun `heights that would play without original sound are left out`() {
+        assertEquals(listOf(360), availableHeights(listOf(videoOnly(1080), muxed(360), dub(128))))
+    }
+
+    @Test
+    fun `no Streams means no heights`() {
+        assertEquals(emptyList<Int>(), availableHeights(emptyList()))
+    }
+
+    /** User story 7: a quality is chosen for the current Video only. */
+    @Test
+    fun `the next Video goes back to 720p with picture`() {
+        val next = preferenceForNextVideo(StreamPreference(maxHeight = 360, audioOnly = true))
+
+        assertEquals(StreamPreference(maxHeight = 720, audioOnly = false), next)
+    }
 }

@@ -67,6 +67,8 @@ fun WatchScreen(
     player: Player?,
     onPlay: (videoId: String) -> Unit,
     modifier: Modifier = Modifier,
+    options: WatchOptions = WatchOptions(),
+    onSelectQuality: (height: Int) -> Unit = {},
 ) {
     if (state is WatchUiState.Error) {
         Box(modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
