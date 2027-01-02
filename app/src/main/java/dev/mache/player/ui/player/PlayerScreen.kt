@@ -23,23 +23,21 @@ import androidx.media3.ui.compose.material3.Player
 import dev.mache.player.R
 
 /**
- * Full-screen player: video with Media3's default Compose controls (play/pause, seek bar, time).
+ * The player, filling the space it is given: video with Media3's default Compose controls (play/pause, seek bar, time).
  * Tapping the video shows or hides the controls. The activity owns the connection to the playback
  * service and passes its result in.
  *
  * @param player the connected controller, or null while still connecting (shows a loading text).
- * @param error why the Video couldn't load, as sent by the service; shown instead of the player.
  */
 // The Compose Player is marked "may change" by Media3; its full overload (shutter, controls) "experimental".
 @OptIn(UnstableApi::class, ExperimentalApi::class)
 @Composable
-fun PlayerScreen(player: MediaPlayer?, error: String?, modifier: Modifier = Modifier) {
+fun PlayerScreen(player: MediaPlayer?, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
         contentAlignment = Alignment.Center,
     ) {
         when {
-            error != null -> Text(text = error, color = Color.White)
             player == null -> Text(text = stringResource(R.string.player_loading), color = Color.White)
             else -> {
                 // Media3 leaves showing the controls to the app; they start visible.

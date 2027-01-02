@@ -31,11 +31,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mache.player.R
-import dev.mache.player.data.extractor.ExtractionError
 import dev.mache.player.domain.model.VideoItem
 import dev.mache.player.ui.components.Centered
 import dev.mache.player.ui.components.Message
 import dev.mache.player.ui.components.VideoCard
+import dev.mache.player.ui.components.errorText
 
 /**
  * Search (user stories 17–21): a field with suggestions while it has focus, and below it the
@@ -145,14 +145,3 @@ private fun ResultList(state: SearchUiState.Results, onPlay: (String) -> Unit, o
         }
     }
 }
-
-/** One message per error kind (user story 12). Sealed class, so a new kind won't compile until handled here. */
-@Composable
-private fun errorText(error: ExtractionError): String = stringResource(
-    when (error) {
-        is ExtractionError.Unavailable -> R.string.error_unavailable
-        is ExtractionError.AgeRestricted -> R.string.error_age_restricted
-        is ExtractionError.Network -> R.string.error_network
-        is ExtractionError.Unknown -> R.string.error_unknown
-    },
-)

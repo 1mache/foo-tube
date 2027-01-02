@@ -14,6 +14,7 @@ import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.Description
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
@@ -31,11 +32,15 @@ import org.schabi.newpipe.extractor.stream.Stream as NewPipeStream
 internal fun StreamInfo.toVideo(): Video = Video(
     id = id,
     title = name,
-    channel = Channel(url = uploaderUrl.orEmpty(), name = uploaderName.orEmpty()),
+    channel = Channel(
+        url = uploaderUrl.orEmpty(),
+        name = uploaderName.orEmpty(),
+        avatarUrl = uploaderAvatars.largestUrl(),
+    ),
     duration = duration.takeIf { it > 0 }?.seconds,
     viewCount = viewCount.takeIf { it >= 0 },
     uploadDate = uploadDate?.instant,
-    description = description?.content().orEmpty(),
+    description = description?.toHtml().orEmpty(),
     thumbnailUrl = thumbnails.largestUrl(),
     streams = (videoStreams + videoOnlyStreams).filter { it.isPlainFile() }.map { it.toStream() } +
         audioStreams.filter { it.isPlainFile() }.map { it.toStream() },
@@ -104,5 +109,18 @@ internal fun StreamInfoItem.toVideoItem(id: String): VideoItem = VideoItem(
     isLive = streamType == StreamType.LIVE_STREAM || streamType == StreamType.AUDIO_LIVE_STREAM,
 )
 
-/** The biggest thumbnail's URL: cards and the notification look sharpest with it. */
+/**
+ * The description as HTML, which is what the platform usually sends. Plain text gets its special
+ * characters escaped and its line breaks turned into tags, so the screen can treat all of them alike.
+ */
+private fun Description.toHtml(): String = when (type()) {
+    Description.Type.PLAIN_TEXT -> content()
+        .replace("&", "&amp;") // First, or it would escape the other two again.
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\n", "<br>")
+    else -> content()
+}
+
+/** The biggest version's URL: thumbnails and avatars look sharpest with it. */
 private fun List<Image>.largestUrl(): String? = maxByOrNull { it.height }?.url

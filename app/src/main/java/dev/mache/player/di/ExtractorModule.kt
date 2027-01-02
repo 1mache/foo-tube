@@ -37,6 +37,8 @@ object ExtractorModule {
 
     // Provided here instead of @Inject on its constructor: it has a default preference
     // argument that Hilt cannot fill.
+    // Singleton: the service writes its state and the watch screen reads it, so both need the same one.
     @Provides
+    @Singleton
     fun playbackResolver(videoSource: VideoSource): PlaybackResolver = PlaybackResolver(videoSource)
 }

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.mache.player.data.extractor.ExtractionError
@@ -52,7 +53,8 @@ class WatchScreenTest {
         composeRule.onNodeWithText("Show more").performClick()
         assertTrue(description.getUnclippedBoundsInRoot().height > collapsed * 2)
 
-        composeRule.onNodeWithText("Show less").performClick()
+        // The longer text pushed the button below the small test screen.
+        composeRule.onNodeWithText("Show less").performScrollTo().performClick()
         assertEquals(collapsed, description.getUnclippedBoundsInRoot().height)
     }
 

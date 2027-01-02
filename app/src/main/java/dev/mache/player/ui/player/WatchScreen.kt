@@ -1,10 +1,63 @@
 package dev.mache.player.ui.player
 
+import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import coil3.compose.AsyncImage
+import dev.mache.player.R
+import dev.mache.player.domain.model.Channel
+import dev.mache.player.domain.model.Video
+import dev.mache.player.ui.components.Centered
+import dev.mache.player.ui.components.Message
+import dev.mache.player.ui.components.errorText
+import dev.mache.player.ui.components.metaLine
 
-/** The player with the Video's details under it. */
+/** How much of a long description shows before "Show more". */
+private const val COLLAPSED_LINES = 3
+
+/**
+ * The player with the Video's details under it (user story 14). With the phone on its side the player
+ * fills the screen. A Video that can't play shows why instead, with a retry (user story 12).
+ *
+ * @param player the connected controller, or null while still connecting.
+ * @param onPlay called with a Video's ID to play it: retry, for now.
+ */
 @Composable
 fun WatchScreen(
     state: WatchUiState,
@@ -12,5 +65,92 @@ fun WatchScreen(
     onPlay: (videoId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    TODO("step 5, feature 1")
+    if (state is WatchUiState.Error) {
+        Box(modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
+            Message(errorText(state.error), onRetry = { onPlay(state.videoId) })
+        }
+        return
+    }
+
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    if (landscape) {
+        PlayerScreen(player, modifier)
+    } else {
+        Column(modifier.fillMaxSize().safeDrawingPadding()) {
+            PlayerScreen(player, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+            when (state) {
+                // A new Video starts scrolled to the top, with its description collapsed.
+                is WatchUiState.Details -> key(state.video.id) { Details(state.video) }
+                else -> Centered(Modifier.padding(24.dp)) { CircularProgressIndicator() }
+            }
+        }
+    }
+}
+
+/** Everything under the player, scrolling together. */
+@Composable
+private fun Details(video: Video) {
+    LazyColumn(
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Column {
+                Text(video.title, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = metaLine(video.viewCount, video.uploadDate),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        item { ChannelRow(video.channel) }
+        if (video.description.isNotBlank()) item { Description(video.description) }
+    }
+}
+
+/** The Channel's picture and name. Opening the Channel from here comes with its screen (step 8). */
+@Composable
+private fun ChannelRow(channel: Channel) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AsyncImage(
+            model = channel.avatarUrl,
+            contentDescription = null, // The name next to it already says whose picture this is.
+            // Without a picture, or until it loads, a gray circle shows.
+            modifier = Modifier.size(40.dp).clip(CircleShape).background(Color.DarkGray),
+        )
+        Text(channel.name, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** The description, cut to [COLLAPSED_LINES] with a button to see the rest when it is longer. */
+@Composable
+private fun Description(html: String) {
+    val linkColor = MaterialTheme.colorScheme.primary
+    // remember: parsing HTML on every redraw would be wasted work.
+    val text = remember(html, linkColor) {
+        AnnotatedString.fromHtml(html, linkStyles = TextLinkStyles(SpanStyle(color = linkColor)))
+    }
+    // rememberSaveable: still expanded after scrolling it out of view and back.
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var isCut by remember { mutableStateOf(false) }
+
+    Column {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
+            overflow = TextOverflow.Ellipsis,
+            // Only the finished layout knows whether the text fits in the lines it got.
+            onTextLayout = { isCut = it.hasVisualOverflow },
+        )
+        if (isCut || expanded) {
+            TextButton(onClick = { expanded = !expanded }) {
+                Text(stringResource(if (expanded) R.string.show_less else R.string.show_more))
+            }
+        }
+    }
 }

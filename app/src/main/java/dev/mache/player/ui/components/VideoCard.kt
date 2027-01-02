@@ -1,7 +1,5 @@
 package dev.mache.player.ui.components
 
-import android.icu.text.CompactDecimalFormat
-import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -23,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.mache.player.R
 import dev.mache.player.domain.model.VideoItem
-import java.util.Locale
 
 /**
  * One Video in a list (user story 21): 16:9 thumbnail with a duration or LIVE badge, then title,
@@ -51,7 +48,7 @@ fun VideoCard(item: VideoItem, onClick: (videoId: String) -> Unit, modifier: Mod
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = metaLine(item),
+                text = metaLine(item.viewCount, item.uploadDate, channelName = item.channel.name),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -81,18 +78,3 @@ private fun Badge(text: String, modifier: Modifier = Modifier) {
             .padding(horizontal = 4.dp, vertical = 1.dp),
     )
 }
-
-/**
- * "A Channel · 1.2K views · 3 days ago", skipping whatever is unknown. Uses the platform's own
- * formatters (ICU short numbers, relative time) so wording follows the phone's language.
- */
-@Composable
-private fun metaLine(item: VideoItem): String = listOfNotNull(
-    item.channel.name.takeIf { it.isNotBlank() },
-    item.viewCount?.let { stringResource(R.string.video_views, shortNumber(it)) },
-    item.uploadDate?.let { DateUtils.getRelativeTimeSpanString(it.toEpochMilli()).toString() },
-).joinToString(" · ")
-
-/** 1234 -> "1.2K", in the phone's language. */
-private fun shortNumber(n: Long): String =
-    CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT).format(n)

@@ -5,8 +5,10 @@ import dev.mache.player.domain.SelectedStreams
 import dev.mache.player.domain.StreamPreference
 import dev.mache.player.domain.model.Video
 import dev.mache.player.domain.selectStreams
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** A Video ready to play: its details (for the notification) and the Streams picked for it. */
 data class ResolvedPlayback(
@@ -17,17 +19,29 @@ data class ResolvedPlayback(
 /**
  * Turns a Video ID into what the player needs. Lives on the service side so background playback,
  * the queue and notification next/previous can resolve Videos with no screen open.
+ *
+ * One instance is shared with the watch screen, which shows [state]. Use it from the main thread only.
  */
 class PlaybackResolver(
     private val videoSource: VideoSource,
     private val preference: StreamPreference = DEFAULT_PREFERENCE,
 ) {
-    /** What was last asked for, for the watch screen. */
-    val state: StateFlow<PlaybackState> = MutableStateFlow(PlaybackState.Idle)
+    private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
 
-    /** Back to [PlaybackState.Idle]: the service stopped. */
+    /** The last Video asked for: loading, playing or failed. The watch screen shows this. */
+    val state: StateFlow<PlaybackState> = _state.asStateFlow()
+
+    // Counts requests. A lookup may only publish its result while its own number is still the latest.
+    private var latestRequest = 0
+
+    /**
+     * The service stopped: back to [PlaybackState.Idle]. A failure stays, because after one nothing
+     * plays and the service stops as soon as the user leaves the app. Coming back, e.g. from turning
+     * Wi-Fi on, must still show the message and its retry.
+     */
     fun clear() {
-        TODO("step 5, feature 1")
+        latestRequest++ // Or a lookup still running would publish its result afterwards.
+        if (_state.value !is PlaybackState.Failed) _state.value = PlaybackState.Idle
     }
 
     /**
@@ -38,8 +52,19 @@ class PlaybackResolver(
      * @throws dev.mache.player.domain.NoPlayableStreamException when no Stream can play.
      */
     suspend fun resolve(videoId: String): ResolvedPlayback {
-        val video = videoSource.getVideo(videoId)
-        return ResolvedPlayback(video, selectStreams(video.streams, preference))
+        val request = ++latestRequest
+        _state.value = PlaybackState.Loading(videoId)
+        try {
+            val video = videoSource.getVideo(videoId)
+            val playback = ResolvedPlayback(video, selectStreams(video.streams, preference))
+            if (request == latestRequest) _state.value = PlaybackState.Ready(playback)
+            return playback
+        } catch (e: CancellationException) {
+            throw e // The service stopped, nothing went wrong with the Video.
+        } catch (e: Exception) {
+            if (request == latestRequest) _state.value = PlaybackState.Failed(videoId, e)
+            throw e
+        }
     }
 
     companion object {

@@ -7,7 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.media3.common.Player
-import dev.mache.player.ui.player.PlayerScreen
+import dev.mache.player.ui.player.WatchScreen
+import dev.mache.player.ui.player.WatchUiState
 import dev.mache.player.ui.search.SearchViewModel
 import dev.mache.player.ui.theme.FooTubeTheme
 
@@ -20,17 +21,17 @@ import dev.mache.player.ui.theme.FooTubeTheme
  * notification can open it from anywhere, and step 13 shrinks it to a bar over the tabs.
  *
  * @param player connection to the playback service; null until connected.
- * @param playerError why the current Video failed to load, if it did.
+ * @param watchState what the watch screen shows around the player.
  * @param showPlayer true shows the player, false the shell. Owned by the activity, so the
  *   notification tap can open the player.
- * @param onPlay a search result was tapped: play it and show the player.
+ * @param onPlay a Video was tapped, or retried: play it and show the player.
  * @param onClosePlayer back was pressed on the player.
  */
 @Composable
 fun FooTubeApp(
     searchViewModel: SearchViewModel,
     player: Player? = null,
-    playerError: String? = null,
+    watchState: WatchUiState = WatchUiState.Loading,
     showPlayer: Boolean = false,
     onPlay: (videoId: String) -> Unit = {},
     onClosePlayer: () -> Unit = {},
@@ -44,7 +45,7 @@ fun FooTubeApp(
         Surface(modifier = Modifier.fillMaxSize()) {
             if (showPlayer) {
                 BackHandler(onBack = onClosePlayer)
-                PlayerScreen(player = player, error = playerError)
+                WatchScreen(state = watchState, player = player, onPlay = onPlay)
             } else {
                 shellState.SaveableStateProvider(key = "shell") {
                     AppShell(searchViewModel = searchViewModel, onPlay = onPlay)

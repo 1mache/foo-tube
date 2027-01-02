@@ -4,6 +4,9 @@
     <string name="app_name">FooTube</string>
     <!-- Shown while the player screen connects to the playback service. -->
     <string name="player_loading">Loading player…</string>
+    <!-- Under a long description on the watch screen. -->
+    <string name="show_more">Show more</string>
+    <string name="show_less">Show less</string>
     <!-- App shell (step 4). -->
     <string name="tab_home">Home</string>
     <string name="tab_subscriptions">Subscriptions</string>
@@ -22,9 +25,10 @@
     <!-- Video card. %1$s is a short number like "1.2K". -->
     <string name="video_views">%1$s views</string>
     <string name="video_live">LIVE</string>
-    <!-- Why something failed to load, one per ExtractionError kind (user story 12). -->
+    <!-- Why something failed to load, see ErrorText.kt (user story 12). -->
     <string name="error_unavailable">This Video is unavailable</string>
     <string name="error_age_restricted">This Video is age-restricted</string>
     <string name="error_network">Can\'t reach the network. Check your connection.</string>
+    <string name="error_no_playable_stream">This Video has nothing the app can play</string>
     <string name="error_unknown">Something went wrong loading this</string>
 </resources>

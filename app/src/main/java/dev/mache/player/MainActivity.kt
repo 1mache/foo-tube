@@ -10,21 +10,23 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
-import androidx.media3.session.SessionError
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
+import dev.mache.player.playback.PlaybackResolver
 import dev.mache.player.playback.PlaybackService
+import dev.mache.player.playback.PlaybackState
 import dev.mache.player.ui.FooTubeApp
+import dev.mache.player.ui.player.WatchViewModel
 import dev.mache.player.ui.search.SearchViewModel
+import javax.inject.Inject
 
 /**
  * The app's only activity (single-activity architecture). It hosts Compose, and connects to
@@ -37,9 +39,11 @@ import dev.mache.player.ui.search.SearchViewModel
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    // Compose state, so the UI redraws when the connection or error changes.
+    /** The same one the service uses. Only read here, to know whether anything is loaded. */
+    @Inject lateinit var resolver: PlaybackResolver
+
+    // Compose state, so the UI redraws when the connection changes.
     private var controller by mutableStateOf<MediaController?>(null)
-    private var playerError by mutableStateOf<String?>(null)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     // Activity-level, not rememberSaveable, so onNewIntent (notification tap) can flip it.
     // Saved in onSaveInstanceState so a rotation keeps the open screen.
@@ -47,6 +51,7 @@ class MainActivity : ComponentActivity() {
 
     // Hilt builds it (with its SearchSource); it survives rotation, like every ViewModel.
     private val searchViewModel: SearchViewModel by viewModels()
+    private val watchViewModel: WatchViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,10 +65,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = darkBars, navigationBarStyle = darkBars)
         showPlayer = savedInstanceState?.getBoolean(KEY_SHOW_PLAYER) ?: intent.opensPlayer()
         setContent {
+            val watchState by watchViewModel.state.collectAsStateWithLifecycle()
             FooTubeApp(
                 searchViewModel = searchViewModel,
                 player = controller,
-                playerError = playerError,
+                watchState = watchState,
                 showPlayer = showPlayer,
                 onPlay = ::play,
                 onClosePlayer = { showPlayer = false },
@@ -87,17 +93,13 @@ class MainActivity : ComponentActivity() {
      * https://developer.android.com/media/media3/session/connect-to-media-app
      * Disconnecting doesn't stop playback; the service keeps playing on its own.
      */
-    @OptIn(UnstableApi::class) // Session errors (SessionError, Listener.onError) are a "may change" Media3 API.
     override fun onStart() {
         super.onStart()
+        // The service stopped while the app was away, or Android killed the app: nothing is loaded
+        // and nothing will be, so the watch screen would show a spinner forever.
+        if (resolver.state.value == PlaybackState.Idle) showPlayer = false
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
-        val future = MediaController.Builder(this, token)
-            .setListener(object : MediaController.Listener {
-                override fun onError(controller: MediaController, sessionError: SessionError) {
-                    playerError = sessionError.message
-                }
-            })
-            .buildAsync()
+        val future = MediaController.Builder(this, token).buildAsync()
         future.addListener(
             {
                 runCatching { future.get() }
@@ -118,13 +120,14 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Plays the tapped Video and shows the player. The MediaItem carries only the ID; the service
-     * turns it into Stream URLs (PlaybackService.ResolvingCallback). Clears the last error, so a
-     * failed Video doesn't keep its message over the next one.
+     * turns it into Stream URLs (PlaybackService.ResolvingCallback).
      * ponytail: ignores taps before the service connects (a split second after launch).
      */
     private fun play(videoId: String) {
         val player = controller ?: return
-        playerError = null
+        // Stop the old Video now. The new one replaces it only once it's looked up, so until then, or
+        // for good if the lookup fails, the old one would play on behind the new one's screen.
+        player.clearMediaItems()
         player.setMediaItem(MediaItem.Builder().setMediaId(videoId).build())
         player.prepare()
         player.play()

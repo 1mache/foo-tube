@@ -86,6 +86,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         scope.cancel()
+        resolver.clear()
         session?.run {
             player.release()
             release()
@@ -133,8 +134,8 @@ class PlaybackService : MediaSessionService() {
                     result.cancel(false)
                     throw e
                 } catch (e: Exception) {
-                    // ExtractionError or NoPlayableStreamException. Tell connected controllers so
-                    // the screen can show why; step 5 turns this into a proper error UI.
+                    // ExtractionError or NoPlayableStreamException. Our screen reads the reason from
+                    // the resolver; this tells other controllers, e.g. Bluetooth or a watch.
                     Log.w(TAG, "Could not resolve ${mediaItems.map { it.mediaId }}", e)
                     mediaSession.sendError(SessionError(SessionError.ERROR_UNKNOWN, e.message ?: "Playback failed"))
                     result.setException(e)

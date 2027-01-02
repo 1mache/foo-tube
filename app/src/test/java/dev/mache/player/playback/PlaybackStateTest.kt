@@ -98,6 +98,22 @@ class PlaybackStateTest {
         assertEquals(PlaybackState.Idle, resolver.state.value)
     }
 
+    /**
+     * After a failure nothing plays, so leaving the app stops the service. The message and its retry
+     * must still be there when the user comes back, e.g. from turning Wi-Fi on.
+     */
+    @Test
+    fun `clear keeps a failure`() = runTest {
+        val error = ExtractionError.Network()
+        val resolver = PlaybackResolver(FakeVideoSource().also { it.error = error })
+        open(resolver, "a")
+        advanceUntilIdle()
+
+        resolver.clear()
+
+        assertEquals(PlaybackState.Failed("a", error), resolver.state.value)
+    }
+
     /** Resolves like the service does: in its own coroutine, which deals with the failure itself. */
     private fun TestScope.open(resolver: PlaybackResolver, id: String) = launch { runCatching { resolver.resolve(id) } }
 }
