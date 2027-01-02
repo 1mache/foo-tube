@@ -10,11 +10,13 @@ import org.junit.Test
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.localization.DateWrapper
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.Description
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream
 import java.time.Instant
@@ -149,6 +151,60 @@ class StreamInfoMappingTest {
 
         assertTrue(info.toVideo().isShort)
     }
+
+    // --- Related Videos ---
+
+    @Test
+    fun `maps related Videos in the platform's order`() {
+        val info = streamInfo().apply {
+            relatedItems = listOf(relatedVideo("aaaaaaaaaaa"), relatedVideo("bbbbbbbbbbb"))
+        }
+
+        val related = info.toVideo().related
+
+        assertEquals(listOf("aaaaaaaaaaa", "bbbbbbbbbbb"), related.map { it.id })
+        assertEquals("Related aaaaaaaaaaa", related.first().title)
+    }
+
+    /** The platform mixes Remote playlists in, and user story 35 wants no Shorts anywhere. */
+    @Test
+    fun `related Videos leave out Remote playlists and Shorts`() {
+        val info = streamInfo().apply {
+            relatedItems = listOf(
+                PlaylistInfoItem(0, "https://www.youtube.com/playlist?list=PL1", "A Remote playlist"),
+                relatedVideo("aaaaaaaaaaa").apply { isShortFormContent = true },
+                relatedVideo("bbbbbbbbbbb"),
+            )
+        }
+
+        assertEquals(listOf("bbbbbbbbbbb"), info.toVideo().related.map { it.id })
+    }
+
+    /** One odd suggestion is no reason to refuse playing the Video itself. */
+    @Test
+    fun `a related item with an unreadable link is skipped`() {
+        val info = streamInfo().apply {
+            relatedItems = listOf(
+                StreamInfoItem(0, "https://example.com/not-a-video", "Odd", StreamType.VIDEO_STREAM),
+                relatedVideo("bbbbbbbbbbb"),
+            )
+        }
+
+        assertEquals(listOf("bbbbbbbbbbb"), info.toVideo().related.map { it.id })
+    }
+
+    /** The list on screen needs every ID once; Compose crashes on a repeated one. */
+    @Test
+    fun `a Video related twice is listed once`() {
+        val info = streamInfo().apply {
+            relatedItems = listOf(relatedVideo("aaaaaaaaaaa"), relatedVideo("aaaaaaaaaaa"))
+        }
+
+        assertEquals(listOf("aaaaaaaaaaa"), info.toVideo().related.map { it.id })
+    }
+
+    private fun relatedVideo(id: String) =
+        StreamInfoItem(0, "https://www.youtube.com/watch?v=$id", "Related $id", StreamType.VIDEO_STREAM)
 
     private fun streamInfo() = StreamInfo(
         0,

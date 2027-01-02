@@ -5,6 +5,7 @@ import dev.mache.player.data.extractor.VideoSource
 import dev.mache.player.domain.model.Channel
 import dev.mache.player.domain.model.Stream
 import dev.mache.player.domain.model.Video
+import dev.mache.player.domain.model.VideoItem
 import kotlinx.coroutines.delay
 
 /**
@@ -36,6 +37,7 @@ class FakeVideoSource(
 fun testVideo(
     id: String,
     description: String = "",
+    related: List<VideoItem> = emptyList(),
     streams: List<Stream> = listOf(
         Stream("$id-video", Stream.Kind.VIDEO_ONLY, 720, 2500, "video/mp4"),
         Stream("$id-audio", Stream.Kind.AUDIO_ONLY, null, 128, "audio/mp4"),
@@ -51,4 +53,5 @@ fun testVideo(
     thumbnailUrl = null,
     streams = streams,
     isShort = false,
+    related = related,
 )

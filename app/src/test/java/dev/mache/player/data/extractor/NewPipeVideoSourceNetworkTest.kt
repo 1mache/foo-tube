@@ -35,6 +35,15 @@ class NewPipeVideoSourceNetworkTest {
         assertNotNull(selected.video)
     }
 
+    @Test
+    fun `a known Video comes with related Videos`() = runBlocking {
+        val related = source.getVideo("jNQXAC9IVRw").related
+
+        assertTrue("No related Videos", related.isNotEmpty())
+        assertTrue("Without a title: $related", related.all { it.title.isNotBlank() })
+        assertTrue("Shorts in $related", related.none { it.isShort })
+    }
+
     /**
      * Swapping a refused link (StreamLinkSwapper) continues at the same byte of a new link, which is
      * only safe if both lead to the same file. Checks that the platform's links still tell us so.

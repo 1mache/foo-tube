@@ -1,16 +1,23 @@
 package dev.mache.player.ui.player
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.mache.player.data.extractor.ExtractionError
 import dev.mache.player.domain.NoPlayableStreamException
 import dev.mache.player.playback.testVideo
+import dev.mache.player.ui.search.videoItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -64,6 +71,33 @@ class WatchScreenTest {
 
         composeRule.onNodeWithText("Short").assertIsDisplayed()
         composeRule.onNodeWithText("Show more").assertDoesNotExist()
+    }
+
+    /** User story 15: keep watching from the list under the description. */
+    @Test
+    fun tappingARelatedVideoPlaysIt() {
+        show(WatchUiState.Details(testVideo("1", related = listOf(videoItem("2"), videoItem("3")))))
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Video 3"))
+        composeRule.onNodeWithText("Video 3").performClick()
+
+        assertEquals(listOf("3"), played)
+    }
+
+    /** Coming from far down the related list, the new Video's title must be in view. */
+    @Test
+    fun aNewVideoStartsScrolledToTheTop() {
+        var state by mutableStateOf<WatchUiState>(
+            WatchUiState.Details(testVideo("1", related = (2..20).map { videoItem("$it") })),
+        )
+        composeRule.setContent { WatchScreen(state = state, player = null, onPlay = {}) }
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Video 20"))
+
+        // Straight from one to the other, as with a Video opened a moment ago.
+        state = WatchUiState.Details(testVideo("20", related = (21..40).map { videoItem("$it") }))
+
+        composeRule.onNodeWithText("Video 20").assertIsDisplayed()
+        composeRule.onNodeWithText("A Channel").assertIsDisplayed()
     }
 
     @Test

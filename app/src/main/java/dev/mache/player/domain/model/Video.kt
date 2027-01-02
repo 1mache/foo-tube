@@ -11,6 +11,7 @@ import kotlin.time.Duration
  * @property description HTML: links and line breaks are tags.
  * @property thumbnailUrl The largest thumbnail available, or null if there is none.
  * @property isShort True for Shorts. Lists drop these (see [dev.mache.player.domain.withoutShorts]).
+ * @property related Videos the platform suggests next to this one, without Shorts.
  */
 data class Video(
     val id: String,
@@ -23,4 +24,5 @@ data class Video(
     val thumbnailUrl: String?,
     val streams: List<Stream>,
     val isShort: Boolean,
+    val related: List<VideoItem> = emptyList(),
 )
