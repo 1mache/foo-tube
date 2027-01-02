@@ -9,6 +9,8 @@
     <string name="show_less">Show less</string>
     <!-- Read aloud for the quality button. %1$d is a height like 720. -->
     <string name="quality_description">Quality: %1$dp</string>
+    <!-- Read aloud for the speed button. %1$s is a speed like 1.5×. -->
+    <string name="speed_description">Speed: %1$s</string>
     <!-- App shell (step 4). -->
     <string name="tab_home">Home</string>
     <string name="tab_subscriptions">Subscriptions</string>

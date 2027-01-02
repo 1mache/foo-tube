@@ -87,7 +87,7 @@ fun WatchScreen(
             PlayerScreen(player, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             when (state) {
                 // A new Video starts scrolled to the top, with its description collapsed.
-                is WatchUiState.Details -> key(state.video.id) { Details(state.video, options, onPlay, onSelectQuality) }
+                is WatchUiState.Details -> key(state.video.id) { Details(state.video, player, options, onPlay, onSelectQuality) }
                 else -> Centered(Modifier.padding(24.dp)) { CircularProgressIndicator() }
             }
         }
@@ -98,6 +98,7 @@ fun WatchScreen(
 @Composable
 private fun Details(
     video: Video,
+    player: Player?,
     options: WatchOptions,
     onPlay: (videoId: String) -> Unit,
     onSelectQuality: (height: Int) -> Unit,
@@ -118,7 +119,12 @@ private fun Details(
                 )
             }
         }
-        options.quality?.let { quality -> item { QualityMenu(options.qualities, quality, onSelectQuality) } }
+        item {
+            Row {
+                options.quality?.let { QualityMenu(options.qualities, it, onSelectQuality) }
+                SpeedMenu(player)
+            }
+        }
         item { ChannelRow(video.channel, sides) }
         if (video.description.isNotBlank()) item { Description(video.description, sides) }
         items(video.related, key = VideoItem::id) { item -> VideoCard(item, onClick = onPlay) }
