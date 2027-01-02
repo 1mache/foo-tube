@@ -21,7 +21,11 @@ class FakeVideoSource(
     /** Set to make the next calls fail; null makes them work again. */
     var error: ExtractionError? = null
 
+    /** Every ID looked up, in order: shows what came from a cache instead. */
+    val lookups = mutableListOf<String>()
+
     override suspend fun getVideo(id: String): Video {
+        lookups += id
         delay(latencyById[id] ?: latencyMs)
         error?.let { throw it }
         return videosById[id] ?: throw ExtractionError.Unavailable()

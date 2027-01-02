@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.Instant
 
 /** A Video ready to play: its details (for the notification) and the Streams picked for it. */
 data class ResolvedPlayback(
@@ -25,6 +26,7 @@ data class ResolvedPlayback(
 class PlaybackResolver(
     private val videoSource: VideoSource,
     private val preference: StreamPreference = DEFAULT_PREFERENCE,
+    private val now: () -> Instant = Instant::now,
 ) {
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
 
