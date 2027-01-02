@@ -350,4 +350,18 @@ class SearchViewModelTest {
     private fun TestScope.backgroundCollect(vm: SearchViewModel) {
         backgroundScope.launch(mainDispatcher.testDispatcher) { vm.suggestions.collect {} }
     }
+
+    /** Results shift between requests. Compose crashes on a list with the same Video twice. */
+    @Test
+    fun `a Video repeated on the next page is listed once`() = runTest {
+        val nextPage = listOf(videoItem("2"), videoItem("3"))
+        val vm = SearchViewModel(FakeSearchSource(pages = mapOf("cats" to listOf(page1, nextPage))))
+        vm.search("cats")
+        advanceUntilIdle()
+
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(listOf("1", "2", "3"), (vm.state.value as SearchUiState.Results).items.map { it.id })
+    }
 }

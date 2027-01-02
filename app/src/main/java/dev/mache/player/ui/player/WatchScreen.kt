@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,8 +44,10 @@ import coil3.compose.AsyncImage
 import dev.mache.player.R
 import dev.mache.player.domain.model.Channel
 import dev.mache.player.domain.model.Video
+import dev.mache.player.domain.model.VideoItem
 import dev.mache.player.ui.components.Centered
 import dev.mache.player.ui.components.Message
+import dev.mache.player.ui.components.VideoCard
 import dev.mache.player.ui.components.errorText
 import dev.mache.player.ui.components.metaLine
 
@@ -52,11 +55,11 @@ import dev.mache.player.ui.components.metaLine
 private const val COLLAPSED_LINES = 3
 
 /**
- * The player with the Video's details under it (user story 14). With the phone on its side the player
+ * The player with the Video's details and related Videos under it (user stories 14 and 15). With the phone on its side the player
  * fills the screen. A Video that can't play shows why instead, with a retry (user story 12).
  *
  * @param player the connected controller, or null while still connecting.
- * @param onPlay called with a Video's ID to play it: retry, for now.
+ * @param onPlay called with a Video's ID to play it: a related Video was tapped, or retry.
  */
 @Composable
 fun WatchScreen(
@@ -80,7 +83,7 @@ fun WatchScreen(
             PlayerScreen(player, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             when (state) {
                 // A new Video starts scrolled to the top, with its description collapsed.
-                is WatchUiState.Details -> key(state.video.id) { Details(state.video) }
+                is WatchUiState.Details -> key(state.video.id) { Details(state.video, onPlay) }
                 else -> Centered(Modifier.padding(24.dp)) { CircularProgressIndicator() }
             }
         }
@@ -89,13 +92,15 @@ fun WatchScreen(
 
 /** Everything under the player, scrolling together. */
 @Composable
-private fun Details(video: Video) {
+private fun Details(video: Video, onPlay: (videoId: String) -> Unit) {
+    // Not on the whole list: thumbnails go from edge to edge, as in search.
+    val sides = Modifier.padding(horizontal = 12.dp)
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column {
+            Column(sides) {
                 Text(video.title, style = MaterialTheme.typography.titleLarge)
                 Text(
                     text = metaLine(video.viewCount, video.uploadDate),
@@ -104,15 +109,17 @@ private fun Details(video: Video) {
                 )
             }
         }
-        item { ChannelRow(video.channel) }
-        if (video.description.isNotBlank()) item { Description(video.description) }
+        item { ChannelRow(video.channel, sides) }
+        if (video.description.isNotBlank()) item { Description(video.description, sides) }
+        items(video.related, key = VideoItem::id) { item -> VideoCard(item, onClick = onPlay) }
     }
 }
 
 /** The Channel's picture and name. Opening the Channel from here comes with its screen (step 8). */
 @Composable
-private fun ChannelRow(channel: Channel) {
+private fun ChannelRow(channel: Channel, modifier: Modifier = Modifier) {
     Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -128,7 +135,7 @@ private fun ChannelRow(channel: Channel) {
 
 /** The description, cut to [COLLAPSED_LINES] with a button to see the rest when it is longer. */
 @Composable
-private fun Description(html: String) {
+private fun Description(html: String, modifier: Modifier = Modifier) {
     val linkColor = MaterialTheme.colorScheme.primary
     // remember: parsing HTML on every redraw would be wasted work.
     val text = remember(html, linkColor) {
@@ -138,7 +145,7 @@ private fun Description(html: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var isCut by remember { mutableStateOf(false) }
 
-    Column {
+    Column(modifier) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,

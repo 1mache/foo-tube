@@ -4,7 +4,7 @@ import java.time.Instant
 import kotlin.time.Duration
 
 /**
- * A Video as it appears in a list (search results; later the Feed, related Videos, Channel tabs).
+ * A Video as it appears in a list (search results, related Videos; later the Feed, Channel tabs).
  * Lighter than [Video]: lists don't carry Streams or a description. Opening one loads the full
  * [Video] by [id].
  *

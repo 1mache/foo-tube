@@ -25,7 +25,7 @@ import dev.mache.player.domain.model.VideoItem
 /**
  * One Video in a list (user story 21): 16:9 thumbnail with a duration or LIVE badge, then title,
  * and a line with Channel, views and age. Tapping anywhere passes the Video's ID to [onClick].
- * Reused by every Video list: search now, the Feed, related Videos and Channels later.
+ * Reused by every Video list: search and related Videos now, the Feed and Channels later.
  */
 @Composable
 fun VideoCard(item: VideoItem, onClick: (videoId: String) -> Unit, modifier: Modifier = Modifier) {

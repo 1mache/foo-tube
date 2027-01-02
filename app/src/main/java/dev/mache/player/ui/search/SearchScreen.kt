@@ -139,7 +139,9 @@ private fun ResultList(state: SearchUiState.Results, onPlay: (String) -> Unit, o
             state.canLoadMore -> item {
                 // LazyColumn composes this footer only once it's about to scroll into view, so that is
                 // the "user reached the end" signal. The ViewModel ignores repeat calls while loading.
-                LaunchedEffect(state.items.size) { onLoadMore() }
+                // loadingMore is a key too: a page with only repeats leaves the size as it was, and the
+                // next page must still be asked for.
+                LaunchedEffect(state.items.size, state.loadingMore) { onLoadMore() }
                 Centered(Modifier.padding(16.dp)) { CircularProgressIndicator() }
             }
         }

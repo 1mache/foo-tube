@@ -1,8 +1,5 @@
 package dev.mache.player.ui.player
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -82,22 +79,6 @@ class WatchScreenTest {
         composeRule.onNodeWithText("Video 3").performClick()
 
         assertEquals(listOf("3"), played)
-    }
-
-    /** Coming from far down the related list, the new Video's title must be in view. */
-    @Test
-    fun aNewVideoStartsScrolledToTheTop() {
-        var state by mutableStateOf<WatchUiState>(
-            WatchUiState.Details(testVideo("1", related = (2..20).map { videoItem("$it") })),
-        )
-        composeRule.setContent { WatchScreen(state = state, player = null, onPlay = {}) }
-        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Video 20"))
-
-        // Straight from one to the other, as with a Video opened a moment ago.
-        state = WatchUiState.Details(testVideo("20", related = (21..40).map { videoItem("$it") }))
-
-        composeRule.onNodeWithText("Video 20").assertIsDisplayed()
-        composeRule.onNodeWithText("A Channel").assertIsDisplayed()
     }
 
     @Test

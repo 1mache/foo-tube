@@ -100,7 +100,10 @@ class SearchViewModel @Inject constructor(
             _state.value = try {
                 val page = source.nextPage(query, token)
                 nextPage = page.next
-                SearchUiState.Results(items = current.items + page.items, canLoadMore = page.next != null)
+                // Results shift between requests, so a Video can come again on a later page. Compose
+                // crashes on a list with the same ID twice.
+                val items = (current.items + page.items).distinctBy { it.id }
+                SearchUiState.Results(items = items, canLoadMore = page.next != null)
             } catch (e: ExtractionError) {
                 current.copy(loadingMore = false, loadMoreError = e)
             }

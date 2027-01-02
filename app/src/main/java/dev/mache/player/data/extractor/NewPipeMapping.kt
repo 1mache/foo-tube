@@ -5,10 +5,14 @@ import dev.mache.player.domain.model.Channel
 import dev.mache.player.domain.model.Stream
 import dev.mache.player.domain.model.Video
 import dev.mache.player.domain.model.VideoItem
+import dev.mache.player.domain.withoutShorts
 import org.schabi.newpipe.extractor.Image
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.HttpResponseException
+import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.schabi.newpipe.extractor.stream.AudioStream
@@ -45,6 +49,7 @@ internal fun StreamInfo.toVideo(): Video = Video(
     streams = (videoStreams + videoOnlyStreams).filter { it.isPlainFile() }.map { it.toStream() } +
         audioStreams.filter { it.isPlainFile() }.map { it.toStream() },
     isShort = isShort(url, isShortFormContent),
+    related = relatedItems.orEmpty().toVideoItems(),
 )
 
 /**
@@ -92,6 +97,25 @@ private val RESOLUTION_HEIGHT = Regex("""^(\d+)p""")
 
 private fun heightFrom(resolution: String): Int? =
     RESOLUTION_HEIGHT.find(resolution)?.groupValues?.get(1)?.toInt()
+
+/**
+ * Converts any list the platform sends (search results, related Videos) into our [VideoItem]s:
+ * only Videos, no Shorts (SPEC "Shorts filter"), and each Video once, because Compose lists crash on
+ * a repeated ID. An item whose link can't be read is skipped, so it doesn't take the whole list down.
+ */
+internal fun List<InfoItem>.toVideoItems(): List<VideoItem> =
+    filterIsInstance<StreamInfoItem>()
+        .mapNotNull { item -> videoIdFrom(item.url)?.let(item::toVideoItem) }
+        .withoutShorts()
+        .distinctBy { it.id }
+
+/** The Video ID in a platform link, or null if it isn't a link to a Video. Needs no network. */
+private fun videoIdFrom(url: String): String? =
+    try {
+        ServiceList.YouTube.streamLHFactory.getId(url)
+    } catch (e: ParsingException) {
+        null
+    }
 
 /**
  * Converts a search (or other list) item into our [VideoItem]. [id] comes from the caller,

@@ -1,6 +1,5 @@
 package dev.mache.player.data.extractor
 
-import dev.mache.player.domain.withoutShorts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.InfoItem
@@ -10,7 +9,6 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
-import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 /**
  * [SearchSource] backed by NewPipe Extractor.
@@ -48,13 +46,11 @@ class NewPipeSearchSource(downloader: Downloader) : SearchSource {
         service.searchQHFactory.fromQuery(query, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS), "")
 
     /**
-     * Keeps Video items only (a filter is a request, not a promise), drops Shorts (SPEC "Shorts filter"),
-     * and wraps NewPipe's page in our opaque token. An invalid page means "no more pages".
+     * Converts the items (toVideoItems keeps only Videos: our search filter is a request, not a
+     * promise) and wraps NewPipe's page in our opaque token. An invalid page means "no more pages".
      */
     private fun toPage(items: List<InfoItem>, next: Page?) = SearchPage(
-        items = items.filterIsInstance<StreamInfoItem>()
-            .map { it.toVideoItem(id = service.streamLHFactory.getId(it.url)) }
-            .withoutShorts(),
+        items = items.toVideoItems(),
         next = next?.takeIf { Page.isValid(it) }?.let(::PageToken),
     )
 
