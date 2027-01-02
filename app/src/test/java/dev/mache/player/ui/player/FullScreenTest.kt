@@ -14,6 +14,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.mache.player.data.extractor.ExtractionError
 import dev.mache.player.playback.testVideo
@@ -125,6 +127,36 @@ class FullScreenTest {
         composeRule.onNodeWithContentDescription("Show or hide controls").performSemanticsAction(SemanticsActions.OnClick)
 
         composeRule.onNodeWithContentDescription("Full screen").assertDoesNotExist()
+    }
+
+    /** Android restarts the activity when e.g. the dark theme switches on. That is not leaving the screen. */
+    @Test
+    fun anActivityRestartStaysInFullScreen() {
+        showWatchScreen()
+        composeRule.onNodeWithContentDescription("Full screen").performClick()
+        composeRule.waitForIdle()
+        val activity = composeRule.activity
+
+        composeRule.activityRule.scenario.recreate()
+
+        assertEquals(SCREEN_ORIENTATION_SENSOR_LANDSCAPE, activity.requestedOrientation)
+    }
+
+    @Test
+    @Config(qualifiers = "land")
+    fun fullScreenHidesTheSystemBarsUntilTheWatchScreenCloses() {
+        showWatchScreen()
+        assertFalse("Bars over the Video", areSystemBarsVisible())
+
+        isWatching = false
+
+        assertTrue("Bars still hidden", areSystemBarsVisible())
+    }
+
+    private fun areSystemBarsVisible(): Boolean {
+        composeRule.waitForIdle()
+        val insets = ViewCompat.getRootWindowInsets(composeRule.activity.window.decorView)
+        return insets!!.isVisible(WindowInsetsCompat.Type.statusBars())
     }
 
     /** As in FooTubeApp: back on the watch screen closes it. */

@@ -1,6 +1,5 @@
 package dev.mache.player.ui.player
 
-import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -56,8 +54,8 @@ import dev.mache.player.ui.components.metaLine
 private const val COLLAPSED_LINES = 3
 
 /**
- * The player with the Video's details and related Videos under it (user stories 14 and 15). With the phone on its side the player
- * fills the screen. A Video that can't play shows why instead, with a retry (user story 12).
+ * The player with the Video's details and related Videos under it (user stories 14 and 15). In full screen only the
+ * player is left (see [rememberFullScreen]). A Video that can't play shows why instead, with a retry (user story 12).
  *
  * @param player the connected controller, or null while still connecting.
  * @param onPlay called with a Video's ID to play it: a related Video was tapped, or retry.
@@ -75,6 +73,8 @@ fun WatchScreen(
     onSelectQuality: (height: Int) -> Unit = {},
     onSetAudioOnly: (Boolean) -> Unit = {},
 ) {
+    // Before the error check, so back leaves full screen from an error too.
+    val fullScreen = rememberFullScreen()
     if (state is WatchUiState.Error) {
         Box(modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
             Message(errorText(state.error), onRetry = { onPlay(state.videoId) })
@@ -82,13 +82,18 @@ fun WatchScreen(
         return
     }
 
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val thumbnailUrl = (state as? WatchUiState.Details)?.video?.thumbnailUrl
-    if (landscape) {
-        PlayerScreen(player, modifier, options.audioOnly, thumbnailUrl)
+    if (fullScreen.isActive) {
+        PlayerScreen(player, fullScreen, modifier, options.audioOnly, thumbnailUrl)
     } else {
         Column(modifier.fillMaxSize().safeDrawingPadding()) {
-            PlayerScreen(player, Modifier.fillMaxWidth().aspectRatio(16f / 9f), options.audioOnly, thumbnailUrl)
+            PlayerScreen(
+                player = player,
+                fullScreen = fullScreen,
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                audioOnly = options.audioOnly,
+                thumbnailUrl = thumbnailUrl,
+            )
             when (state) {
                 // A new Video starts scrolled to the top, with its description collapsed.
                 is WatchUiState.Details -> key(state.video.id) {

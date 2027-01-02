@@ -4,6 +4,10 @@
     <string name="app_name">FooTube</string>
     <!-- Shown while the player screen connects to the playback service. -->
     <string name="player_loading">Loading player…</string>
+    <!-- Read aloud for the video itself and its full-screen button. -->
+    <string name="player_toggle_controls">Show or hide controls</string>
+    <string name="full_screen">Full screen</string>
+    <string name="full_screen_leave">Leave full screen</string>
     <!-- Under a long description on the watch screen. -->
     <string name="show_more">Show more</string>
     <string name="show_less">Show less</string>
