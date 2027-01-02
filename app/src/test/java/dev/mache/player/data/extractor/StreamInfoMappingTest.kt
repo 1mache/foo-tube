@@ -53,6 +53,36 @@ class StreamInfoMappingTest {
     }
 
     @Test
+    fun `picks the Channel's largest avatar`() {
+        val info = streamInfo().apply {
+            uploaderAvatars = listOf(
+                Image("https://img/avatar-small", 48, 48, Image.ResolutionLevel.LOW),
+                Image("https://img/avatar-large", 176, 176, Image.ResolutionLevel.MEDIUM),
+            )
+        }
+
+        assertEquals("https://img/avatar-large", info.toVideo().channel.avatarUrl)
+    }
+
+    /** The screen reads every description as HTML, which ignores line breaks and treats < as a tag. */
+    @Test
+    fun `turns a plain text description into HTML`() {
+        val info = streamInfo().apply {
+            description = Description.of("Q & A: is 1 < 2?\nYes", Description.Type.PLAIN_TEXT)
+        }
+
+        assertEquals("Q &amp; A: is 1 &lt; 2?<br>Yes", info.toVideo().description)
+    }
+
+    @Test
+    fun `keeps an HTML description as it is`() {
+        val html = "First<br><a href=\"https://example.com\">a link</a>"
+        val info = streamInfo().apply { description = Description.of(html, Description.Type.HTML) }
+
+        assertEquals(html, info.toVideo().description)
+    }
+
+    @Test
     fun `maps muxed, video-only and audio Streams`() {
         val info = streamInfo().apply {
             videoStreams = listOf(videoStream("https://s/muxed", "360p", videoOnly = false))

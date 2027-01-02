@@ -1,0 +1,50 @@
+package dev.mache.player.playback
+
+import dev.mache.player.data.extractor.ExtractionError
+import dev.mache.player.data.extractor.VideoSource
+import dev.mache.player.domain.model.Channel
+import dev.mache.player.domain.model.Stream
+import dev.mache.player.domain.model.Video
+import kotlinx.coroutines.delay
+
+/**
+ * In-memory [VideoSource]. Unknown IDs fail as unavailable. Every call waits [latencyMs] of virtual
+ * time, or the Video's own entry in [latencyById], so tests can see loading and make lookups overtake.
+ */
+class FakeVideoSource(
+    vararg videos: Video,
+    private val latencyMs: Long = 100,
+    private val latencyById: Map<String, Long> = emptyMap(),
+) : VideoSource {
+    private val videosById = videos.associateBy { it.id }
+
+    /** Set to make the next calls fail; null makes them work again. */
+    var error: ExtractionError? = null
+
+    override suspend fun getVideo(id: String): Video {
+        delay(latencyById[id] ?: latencyMs)
+        error?.let { throw it }
+        return videosById[id] ?: throw ExtractionError.Unavailable()
+    }
+}
+
+/** A Video that can play, with just enough filled in to tell Videos apart. */
+fun testVideo(
+    id: String,
+    description: String = "",
+    streams: List<Stream> = listOf(
+        Stream("$id-video", Stream.Kind.VIDEO_ONLY, 720, 2500, "video/mp4"),
+        Stream("$id-audio", Stream.Kind.AUDIO_ONLY, null, 128, "audio/mp4"),
+    ),
+) = Video(
+    id = id,
+    title = "Video $id",
+    channel = Channel(url = "https://example.com/channel/c", name = "A Channel"),
+    duration = null,
+    viewCount = 1_234,
+    uploadDate = null,
+    description = description,
+    thumbnailUrl = null,
+    streams = streams,
+    isShort = false,
+)
