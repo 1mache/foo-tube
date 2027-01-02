@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mache.player.domain.StreamPreference
 import dev.mache.player.domain.availableHeights
+import dev.mache.player.domain.canPlayAudioOnly
 import dev.mache.player.playback.PlaybackResolver
 import dev.mache.player.playback.PlaybackState
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +20,7 @@ import javax.inject.Inject
  * also when the notification opened it.
  */
 @HiltViewModel
-class WatchViewModel @Inject constructor(resolver: PlaybackResolver) : ViewModel() {
+class WatchViewModel @Inject constructor(private val resolver: PlaybackResolver) : ViewModel() {
 
     /** What to draw. The 5 s grace keeps it alive through a rotation. */
     val state: StateFlow<WatchUiState> = resolver.state
@@ -31,13 +32,19 @@ class WatchViewModel @Inject constructor(resolver: PlaybackResolver) : ViewModel
         .map { it.toOptions() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), resolver.state.value.toOptions())
 
-    /** The preference to play the current Video with, when audio-only is switched on or off. */
-    fun preferenceWithAudioOnly(audioOnly: Boolean): StreamPreference? = TODO("step 5, feature 6")
+    /**
+     * What to ask the service for when audio-only is switched on or off. Keeps the picked quality, so
+     * switching off brings it back. Null while no Video plays.
+     */
+    fun preferenceWithAudioOnly(audioOnly: Boolean): StreamPreference? =
+        (resolver.state.value as? PlaybackState.Ready)?.preference?.copy(audioOnly = audioOnly)
 
     private fun PlaybackState.toOptions(): WatchOptions = when (this) {
         is PlaybackState.Ready -> WatchOptions(
             qualities = availableHeights(playback.video.streams),
             quality = playback.streams.video?.height,
+            audioOnly = preference.audioOnly,
+            canPlayAudioOnly = canPlayAudioOnly(playback.video.streams),
         )
         else -> WatchOptions()
     }

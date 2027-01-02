@@ -30,6 +30,9 @@ data class SelectedStreams(
 fun availableHeights(streams: List<Stream>): List<Int> =
     playableVideoStreams(streams).mapNotNull { it.height }.distinct().sortedDescending()
 
+/** False when the sound only comes in one file with the picture, or only as a dub. */
+fun canPlayAudioOnly(streams: List<Stream>): Boolean = originalAudioStreams(streams).isNotEmpty()
+
 /** Until settings exist (step 12): 720p, picture and sound. */
 val DEFAULT_PREFERENCE = StreamPreference(maxHeight = 720)
 
@@ -84,7 +87,7 @@ fun selectStreams(streams: List<Stream>, preference: StreamPreference): Selected
 /** The Streams with a picture that can play with sound. */
 private fun playableVideoStreams(streams: List<Stream>): List<Stream> {
     // A video-only Stream is silent, so it only counts when there is audio to pair it with.
-    val hasAudio = originalAudioStreams(streams).isNotEmpty()
+    val hasAudio = canPlayAudioOnly(streams)
     return streams.filter { it.kind == MUXED || (it.kind == VIDEO_ONLY && hasAudio) }
 }
 

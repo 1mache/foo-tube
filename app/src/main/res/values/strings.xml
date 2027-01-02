@@ -7,6 +7,8 @@
     <!-- Under a long description on the watch screen. -->
     <string name="show_more">Show more</string>
     <string name="show_less">Show less</string>
+    <!-- Switch on the watch screen: play the sound without the picture. -->
+    <string name="audio_only">Audio only</string>
     <!-- Read aloud for the quality button. %1$d is a height like 720. -->
     <string name="quality_description">Quality: %1$dp</string>
     <!-- Read aloud for the speed button. %1$s is a speed like 1.5×. -->

@@ -15,11 +15,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.media3.common.Player as MediaPlayer
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.material3.Player
+import coil3.compose.AsyncImage
 import dev.mache.player.R
 
 /** Finds the picture shown in audio-only mode in tests: it has no text to look for. */
@@ -31,11 +33,17 @@ const val ARTWORK_TAG = "artwork"
  * service and passes its result in.
  *
  * @param player the connected controller, or null while still connecting (shows a loading text).
+ * @param audioOnly true shows the thumbnail at [thumbnailUrl], because there is no picture.
  */
 // The Compose Player is marked "may change" by Media3; its full overload (shutter, controls) "experimental".
 @OptIn(UnstableApi::class, ExperimentalApi::class)
 @Composable
-fun PlayerScreen(player: MediaPlayer?, modifier: Modifier = Modifier) {
+fun PlayerScreen(
+    player: MediaPlayer?,
+    modifier: Modifier = Modifier,
+    audioOnly: Boolean = false,
+    thumbnailUrl: String? = null,
+) {
     Box(
         modifier = modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
         contentAlignment = Alignment.Center,
@@ -51,14 +59,27 @@ fun PlayerScreen(player: MediaPlayer?, modifier: Modifier = Modifier) {
                         .fillMaxSize()
                         // No ripple: a flash over the whole video on every tap looks wrong.
                         .clickable(interactionSource = null, indication = null) { showControls = !showControls },
-                    // No shutter. The default black cover only lifts on a "first frame rendered" event,
+                    // The shutter covers the picture. In audio-only mode it is the thumbnail, so the
+                    // last picture from before the switch doesn't stay frozen on screen.
+                    //
+                    // Otherwise there is none. The default black cover only lifts on a "first frame rendered" event,
                     // which a controller reconnecting mid-playback (screen back on, notification tap)
                     // never receives, so the video stayed covered. Before the first frame the surface
                     // is black anyway.
-                    shutter = {},
+                    shutter = { if (audioOnly) Artwork(thumbnailUrl) },
                     showControls = showControls,
                 )
             }
         }
     }
+}
+
+/** The Video's thumbnail on black, filling the player. */
+@Composable
+private fun Artwork(url: String?) {
+    AsyncImage(
+        model = url,
+        contentDescription = null, // Decoration: it says nothing the title doesn't.
+        modifier = Modifier.fillMaxSize().background(Color.Black).testTag(ARTWORK_TAG),
+    )
 }

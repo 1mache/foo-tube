@@ -2,6 +2,7 @@ package dev.mache.player.playback
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.mache.player.data.extractor.ExtractionError
+import dev.mache.player.data.extractor.VideoSource
 import dev.mache.player.domain.StreamPreference
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -103,6 +104,26 @@ class PlaybackPreferenceTest {
         assertNull(resolver.changePreference(StreamPreference(maxHeight = 720, audioOnly = true)))
 
         assertEquals(before, resolver.state.value)
+    }
+
+    /**
+     * The platform's answers vary, so playing a broken down Video again can bring it without a
+     * separate sound. The error screen has no audio-only switch, so insisting would be a dead end.
+     */
+    @Test
+    fun `a Video that lost its separate sound plays with its picture again`() = runTest {
+        var streams = streamsIn(720)
+        val source = object : VideoSource {
+            override suspend fun getVideo(id: String) = testVideo(id, streams = streams)
+        }
+        val resolver = PlaybackResolver(source)
+        resolver.resolve("a")
+        resolver.changePreference(StreamPreference(maxHeight = 720, audioOnly = true))
+        resolver.forget("a")
+        streams = listOf(muxed)
+
+        assertEquals(muxed, resolver.resolve("a").streams.video)
+        assertEquals(false, (resolver.state.value as PlaybackState.Ready).preference.audioOnly)
     }
 
     /** The choice travels to the service as a Bundle, Android's format for data between processes. */

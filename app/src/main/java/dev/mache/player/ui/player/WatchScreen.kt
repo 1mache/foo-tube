@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,8 +61,9 @@ private const val COLLAPSED_LINES = 3
  *
  * @param player the connected controller, or null while still connecting.
  * @param onPlay called with a Video's ID to play it: a related Video was tapped, or retry.
- * @param options the qualities to choose from, and the one playing.
+ * @param options how the Video plays, and what it can be changed to.
  * @param onSelectQuality called with the picked height, e.g. 1080 for 1080p.
+ * @param onSetAudioOnly called with true to play only the sound, false to bring the picture back.
  */
 @Composable
 fun WatchScreen(
@@ -81,14 +83,17 @@ fun WatchScreen(
     }
 
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val thumbnailUrl = (state as? WatchUiState.Details)?.video?.thumbnailUrl
     if (landscape) {
-        PlayerScreen(player, modifier)
+        PlayerScreen(player, modifier, options.audioOnly, thumbnailUrl)
     } else {
         Column(modifier.fillMaxSize().safeDrawingPadding()) {
-            PlayerScreen(player, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+            PlayerScreen(player, Modifier.fillMaxWidth().aspectRatio(16f / 9f), options.audioOnly, thumbnailUrl)
             when (state) {
                 // A new Video starts scrolled to the top, with its description collapsed.
-                is WatchUiState.Details -> key(state.video.id) { Details(state.video, player, options, onPlay, onSelectQuality) }
+                is WatchUiState.Details -> key(state.video.id) {
+                    Details(state.video, player, options, onPlay, onSelectQuality, onSetAudioOnly)
+                }
                 else -> Centered(Modifier.padding(24.dp)) { CircularProgressIndicator() }
             }
         }
@@ -103,6 +108,7 @@ private fun Details(
     options: WatchOptions,
     onPlay: (videoId: String) -> Unit,
     onSelectQuality: (height: Int) -> Unit,
+    onSetAudioOnly: (Boolean) -> Unit,
 ) {
     // Not on the whole list: thumbnails go from edge to edge, as in search.
     val sides = Modifier.padding(horizontal = 12.dp)
@@ -121,9 +127,17 @@ private fun Details(
             }
         }
         item {
-            Row {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 options.quality?.let { QualityMenu(options.qualities, it, onSelectQuality) }
                 SpeedMenu(player)
+                if (options.canPlayAudioOnly) {
+                    FilterChip(
+                        selected = options.audioOnly,
+                        onClick = { onSetAudioOnly(!options.audioOnly) },
+                        label = { Text(stringResource(R.string.audio_only)) },
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
             }
         }
         item { ChannelRow(video.channel, sides) }

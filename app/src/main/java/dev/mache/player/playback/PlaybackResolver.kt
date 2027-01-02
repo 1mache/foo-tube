@@ -2,8 +2,10 @@ package dev.mache.player.playback
 
 import dev.mache.player.data.extractor.VideoSource
 import dev.mache.player.domain.DEFAULT_PREFERENCE
+import dev.mache.player.domain.NoPlayableStreamException
 import dev.mache.player.domain.SelectedStreams
 import dev.mache.player.domain.StreamPreference
+import dev.mache.player.domain.canPlayAudioOnly
 import dev.mache.player.domain.model.Video
 import dev.mache.player.domain.preferenceForNextVideo
 import dev.mache.player.domain.selectStreams
@@ -70,6 +72,9 @@ class PlaybackResolver(
         try {
             val keptVideo = recentVideos.find(videoId)
             val video = keptVideo ?: lookUp(videoId)
+            // Looked up again, a Video may come without a separate sound. Play it with its picture then:
+            // the error screen has no switch to turn audio-only off.
+            if (!canPlayAudioOnly(video.streams)) preference = preference.copy(audioOnly = false)
             val playback = ResolvedPlayback(video, selectStreams(video.streams, preference))
             // Only once Streams were found, so retrying a Video without any asks the platform again.
             // Not for a kept one: adding it again would make its links look new.
@@ -90,11 +95,17 @@ class PlaybackResolver(
      * Picks the Streams for [newPreference] from the Video that is playing. Needs no lookup, because
      * the Video came with all of its Streams.
      *
-     * @return what to play instead, or null if nothing plays or the same Streams already do.
+     * @return what to play instead. Null if what plays should carry on as it is: nothing plays, the
+     *   same Streams already do, or the Video has none for [newPreference].
      */
     fun changePreference(newPreference: StreamPreference): ResolvedPlayback? {
         val current = (_state.value as? PlaybackState.Ready)?.playback ?: return null
-        val changed = current.copy(streams = selectStreams(current.video.streams, newPreference))
+        val streams = try {
+            selectStreams(current.video.streams, newPreference)
+        } catch (e: NoPlayableStreamException) {
+            return null
+        }
+        val changed = current.copy(streams = streams)
         preference = newPreference
         _state.value = PlaybackState.Ready(changed, newPreference)
         return changed.takeIf { it != current }

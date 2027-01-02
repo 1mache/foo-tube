@@ -146,14 +146,14 @@ class WatchScreenTest {
     fun audioOnlyShowsTheThumbnailInsteadOfThePicture() {
         showWithPlayer(WatchOptions(audioOnly = true))
 
-        composeRule.onNodeWithTag(ARTWORK_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(ARTWORK_TAG, useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
     fun aVideoWithAPictureIsNotCoveredByItsThumbnail() {
         showWithPlayer(WatchOptions(quality = 720))
 
-        composeRule.onNodeWithTag(ARTWORK_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(ARTWORK_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     private fun showWithPlayer(options: WatchOptions) = composeRule.setContent {

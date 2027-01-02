@@ -77,6 +77,9 @@ class MainActivity : ComponentActivity() {
                 showPlayer = showPlayer,
                 onPlay = ::play,
                 onSelectQuality = { controller?.changePreference(StreamPreference(maxHeight = it)) },
+                onSetAudioOnly = { audioOnly ->
+                    watchViewModel.preferenceWithAudioOnly(audioOnly)?.let { controller?.changePreference(it) }
+                },
                 onClosePlayer = { showPlayer = false },
             )
         }

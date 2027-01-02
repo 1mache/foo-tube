@@ -23,11 +23,12 @@ import dev.mache.player.ui.theme.FooTubeTheme
  *
  * @param player connection to the playback service; null until connected.
  * @param watchState what the watch screen shows around the player.
- * @param watchOptions the qualities to choose from there, and the one playing.
+ * @param watchOptions how the Video plays, and what it can be changed to there.
  * @param showPlayer true shows the player, false the shell. Owned by the activity, so the
  *   notification tap can open the player.
  * @param onPlay a Video was tapped, or retried: play it and show the player.
  * @param onSelectQuality another quality was picked for the current Video.
+ * @param onSetAudioOnly audio-only was switched on or off for the current Video.
  * @param onClosePlayer back was pressed on the player.
  */
 @Composable
@@ -39,6 +40,7 @@ fun FooTubeApp(
     showPlayer: Boolean = false,
     onPlay: (videoId: String) -> Unit = {},
     onSelectQuality: (height: Int) -> Unit = {},
+    onSetAudioOnly: (Boolean) -> Unit = {},
     onClosePlayer: () -> Unit = {},
 ) {
     // Keeps the shell's open screens and scroll positions while the player replaces it. Compose
@@ -56,6 +58,7 @@ fun FooTubeApp(
                     onPlay = onPlay,
                     options = watchOptions,
                     onSelectQuality = onSelectQuality,
+                    onSetAudioOnly = onSetAudioOnly,
                 )
             } else {
                 shellState.SaveableStateProvider(key = "shell") {
