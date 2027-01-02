@@ -60,6 +60,8 @@ private const val COLLAPSED_LINES = 3
  *
  * @param player the connected controller, or null while still connecting.
  * @param onPlay called with a Video's ID to play it: a related Video was tapped, or retry.
+ * @param options the qualities to choose from, and the one playing.
+ * @param onSelectQuality called with the picked height, e.g. 1080 for 1080p.
  */
 @Composable
 fun WatchScreen(
@@ -85,7 +87,7 @@ fun WatchScreen(
             PlayerScreen(player, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             when (state) {
                 // A new Video starts scrolled to the top, with its description collapsed.
-                is WatchUiState.Details -> key(state.video.id) { Details(state.video, onPlay) }
+                is WatchUiState.Details -> key(state.video.id) { Details(state.video, options, onPlay, onSelectQuality) }
                 else -> Centered(Modifier.padding(24.dp)) { CircularProgressIndicator() }
             }
         }
@@ -94,7 +96,12 @@ fun WatchScreen(
 
 /** Everything under the player, scrolling together. */
 @Composable
-private fun Details(video: Video, onPlay: (videoId: String) -> Unit) {
+private fun Details(
+    video: Video,
+    options: WatchOptions,
+    onPlay: (videoId: String) -> Unit,
+    onSelectQuality: (height: Int) -> Unit,
+) {
     // Not on the whole list: thumbnails go from edge to edge, as in search.
     val sides = Modifier.padding(horizontal = 12.dp)
     LazyColumn(
@@ -111,10 +118,23 @@ private fun Details(video: Video, onPlay: (videoId: String) -> Unit) {
                 )
             }
         }
+        options.quality?.let { quality -> item { QualityMenu(options.qualities, quality, onSelectQuality) } }
         item { ChannelRow(video.channel, sides) }
         if (video.description.isNotBlank()) item { Description(video.description, sides) }
         items(video.related, key = VideoItem::id) { item -> VideoCard(item, onClick = onPlay) }
     }
+}
+
+/** Shows the quality playing now, and lets the viewer pick another one (user story 7). */
+@Composable
+private fun QualityMenu(qualities: List<Int>, quality: Int, onSelect: (height: Int) -> Unit) {
+    OptionMenu(
+        options = qualities,
+        selected = quality,
+        label = { "${it}p" },
+        description = stringResource(R.string.quality_description, quality),
+        onSelect = onSelect,
+    )
 }
 
 /** The Channel's picture and name. Opening the Channel from here comes with its screen (step 8). */

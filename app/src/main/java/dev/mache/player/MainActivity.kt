@@ -19,9 +19,11 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
+import dev.mache.player.domain.StreamPreference
 import dev.mache.player.playback.PlaybackResolver
 import dev.mache.player.playback.PlaybackService
 import dev.mache.player.playback.PlaybackState
+import dev.mache.player.playback.changePreference
 import dev.mache.player.playback.playVideo
 import dev.mache.player.ui.FooTubeApp
 import dev.mache.player.ui.player.WatchViewModel
@@ -66,12 +68,15 @@ class MainActivity : ComponentActivity() {
         showPlayer = savedInstanceState?.getBoolean(KEY_SHOW_PLAYER) ?: intent.opensPlayer()
         setContent {
             val watchState by watchViewModel.state.collectAsStateWithLifecycle()
+            val watchOptions by watchViewModel.options.collectAsStateWithLifecycle()
             FooTubeApp(
                 searchViewModel = searchViewModel,
                 player = controller,
                 watchState = watchState,
+                watchOptions = watchOptions,
                 showPlayer = showPlayer,
                 onPlay = ::play,
+                onSelectQuality = { controller?.changePreference(StreamPreference(maxHeight = it)) },
                 onClosePlayer = { showPlayer = false },
             )
         }

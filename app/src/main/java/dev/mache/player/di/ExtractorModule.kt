@@ -35,7 +35,7 @@ object ExtractorModule {
     @Singleton
     fun searchSource(client: OkHttpClient): SearchSource = NewPipeSearchSource(OkHttpDownloader(client))
 
-    // Provided here instead of @Inject on its constructor: it has a default preference
+    // Provided here instead of @Inject on its constructor: it has a default clock
     // argument that Hilt cannot fill.
     // Singleton: the service writes its state and the watch screen reads it, so both need the same one.
     @Provides

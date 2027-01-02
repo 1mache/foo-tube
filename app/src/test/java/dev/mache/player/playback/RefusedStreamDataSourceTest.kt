@@ -104,10 +104,13 @@ class RefusedStreamDataSourceTest {
 
     /** A swapper for a Video that is already playing from [playing]: its video link, then its audio link. */
     private fun swapper(source: VideoSource, vararg playing: String, timeoutMs: Long = 10_000) =
-        StreamLinkSwapper(source, timeoutMs).apply {
-            val streams = video(playing.toList()).streams
-            register(ResolvedPlayback(video(playing.toList()), SelectedStreams(streams[0], streams.getOrNull(1))))
-        }
+        StreamLinkSwapper(source, timeoutMs).apply { register(playback(*playing)) }
+
+    /** The Video playing from [links]: its video link, then its audio link. */
+    private fun playback(vararg links: String): ResolvedPlayback {
+        val video = video(links.toList())
+        return ResolvedPlayback(video, SelectedStreams(video.streams[0], video.streams.getOrNull(1)))
+    }
 
     /** One request for bytes 10-19 of [url]. */
     private fun chunk(url: String) = DataSpec(Uri.parse(url), 10, 10)
@@ -319,7 +322,50 @@ class RefusedStreamDataSourceTest {
         release.countDown()
     }
 
+    /** Another quality is another video file, but the sound usually stays the same file. */
+    @Test
+    fun `changing the quality keeps the new links already found`() {
+        val cutOffAudio = link(0, itag = AUDIO_ITAG, servesUpTo = 10)
+        val cutOff360p = link(0, itag = 134, servesUpTo = 10)
+        val videoSource = FakeVideoSource { lookup ->
+            listOf(link(lookup), link(lookup, itag = 134), link(lookup, itag = AUDIO_ITAG))
+        }
+        val swapper = swapper(videoSource, link(0), cutOffAudio)
+        RefusedStreamDataSource(FakeServer(), swapper).open(chunk(cutOffAudio)) // Finds new links.
+        val server = FakeServer()
+        val source = RefusedStreamDataSource(server, swapper)
+
+        swapper.register(playback(cutOff360p, cutOffAudio))
+        source.open(chunk(cutOffAudio))
+        source.close()
+        source.open(chunk(cutOff360p))
+
+        // Straight to the links from lookup 1, for both files.
+        assertEquals(listOf("1: 10-19", "1: 10-19"), server.requests)
+        assertEquals(1, videoSource.lookups.get())
+    }
+
+    /** A Video opened again comes from the cache with the links it had, and deserves a fresh start. */
+    @Test
+    fun `playing the same links again allows three more lookups`() {
+        val cutOff = link(0, servesUpTo = 10)
+        val videoSource = FakeVideoSource { listOf(link(it, servesUpTo = 10)) }
+        val swapper = swapper(videoSource, cutOff)
+        val source = RefusedStreamDataSource(FakeServer(), swapper)
+        repeat(4) {
+            assertFailsWith(403, source, chunk(cutOff))
+            source.close()
+        }
+        assertEquals(3, videoSource.lookups.get())
+
+        swapper.register(playback(cutOff))
+        assertFailsWith(403, source, chunk(cutOff))
+
+        assertEquals(4, videoSource.lookups.get())
+    }
+
     private companion object {
+        const val AUDIO_ITAG = 251
         const val VIDEO_ID = "abc"
         val FILE = ByteArray(25) { it.toByte() }
 

@@ -1,9 +1,11 @@
 package dev.mache.player.playback
 
 import dev.mache.player.data.extractor.VideoSource
+import dev.mache.player.domain.DEFAULT_PREFERENCE
 import dev.mache.player.domain.SelectedStreams
 import dev.mache.player.domain.StreamPreference
 import dev.mache.player.domain.model.Video
+import dev.mache.player.domain.preferenceForNextVideo
 import dev.mache.player.domain.selectStreams
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,10 +27,14 @@ data class ResolvedPlayback(
  */
 class PlaybackResolver(
     private val videoSource: VideoSource,
-    private val preference: StreamPreference = DEFAULT_PREFERENCE,
     now: () -> Instant = Instant::now,
 ) {
     private val recentVideos = RecentVideos(now)
+
+    // The last Video asked for, and what it was played with.
+    private var lastVideoId: String? = null
+    private var preference = DEFAULT_PREFERENCE
+
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
 
     /** The last Video asked for: loading, playing or failed. The watch screen shows this. */
@@ -48,7 +54,7 @@ class PlaybackResolver(
     }
 
     /**
-     * Loads the Video with platform ID [videoId] and picks its Streams for the preference.
+     * Loads the Video with platform ID [videoId] and picks its Streams.
      * Called right before a Video plays, so Stream URLs (which expire after hours) are fresh enough:
      * a Video opened within the last hour is not looked up again (see [RecentVideos]).
      *
@@ -58,6 +64,9 @@ class PlaybackResolver(
      */
     suspend fun resolve(videoId: String): ResolvedPlayback {
         val request = ++latestRequest
+        // The same Video again, e.g. after it broke down, keeps what the viewer picked for it.
+        if (videoId != lastVideoId) preference = preferenceForNextVideo(preference)
+        lastVideoId = videoId
         try {
             val keptVideo = recentVideos.find(videoId)
             val video = keptVideo ?: lookUp(videoId)
@@ -77,8 +86,19 @@ class PlaybackResolver(
         }
     }
 
-    /** Picks other Streams of the Video that is playing; null if there is nothing to change. */
-    fun changePreference(preference: StreamPreference): ResolvedPlayback? = TODO("step 5, feature 4")
+    /**
+     * Picks the Streams for [newPreference] from the Video that is playing. Needs no lookup, because
+     * the Video came with all of its Streams.
+     *
+     * @return what to play instead, or null if nothing plays or the same Streams already do.
+     */
+    fun changePreference(newPreference: StreamPreference): ResolvedPlayback? {
+        val current = (_state.value as? PlaybackState.Ready)?.playback ?: return null
+        val changed = current.copy(streams = selectStreams(current.video.streams, newPreference))
+        preference = newPreference
+        _state.value = PlaybackState.Ready(changed, newPreference)
+        return changed.takeIf { it != current }
+    }
 
     /**
      * Drops the kept copy of a Video, so opening it again looks it up. For when playback broke down:
@@ -92,10 +112,5 @@ class PlaybackResolver(
     private suspend fun lookUp(videoId: String): Video {
         _state.value = PlaybackState.Loading(videoId)
         return videoSource.getVideo(videoId)
-    }
-
-    companion object {
-        /** Until settings exist (step 12): 720p, video and sound. */
-        val DEFAULT_PREFERENCE = StreamPreference(maxHeight = 720)
     }
 }

@@ -26,11 +26,22 @@ data class SelectedStreams(
     val audio: Stream?,
 )
 
-/** The heights the viewer can choose from, highest first. */
-fun availableHeights(streams: List<Stream>): List<Int> = TODO("step 5, feature 4")
+/** The heights the viewer can choose from, e.g. 1080 for 1080p: each once, highest first. */
+fun availableHeights(streams: List<Stream>): List<Int> =
+    playableVideoStreams(streams).mapNotNull { it.height }.distinct().sortedDescending()
 
-/** What to play the next Video with, after one played with [current]. */
-fun preferenceForNextVideo(current: StreamPreference): StreamPreference = TODO("step 5, feature 4")
+/** Until settings exist (step 12): 720p, picture and sound. */
+val DEFAULT_PREFERENCE = StreamPreference(maxHeight = 720)
+
+/**
+ * What to play the next Video with, after one played with [current]. Nothing carries over: quality
+ * and audio-only are chosen for one Video (user story 7).
+ *
+ * This is the only place with that rule. To keep audio-only on between Videos, return
+ * `DEFAULT_PREFERENCE.copy(audioOnly = current.audioOnly)`.
+ */
+@Suppress("UNUSED_PARAMETER") // Kept so the rule can change here without touching the caller.
+fun preferenceForNextVideo(current: StreamPreference): StreamPreference = DEFAULT_PREFERENCE
 
 /** Thrown when a Video has no Stream that can play under the given preference. */
 class NoPlayableStreamException(message: String) : Exception(message)
@@ -48,15 +59,14 @@ class NoPlayableStreamException(message: String) : Exception(message)
  * @throws NoPlayableStreamException when nothing playable is left.
  */
 fun selectStreams(streams: List<Stream>, preference: StreamPreference): SelectedStreams {
-    val bestAudio = streams.filter { it.kind == AUDIO_ONLY && it.isOriginalAudio }.maxByOrNull { it.bitrate }
+    val bestAudio = originalAudioStreams(streams).maxByOrNull { it.bitrate }
 
     if (preference.audioOnly) {
         if (bestAudio == null) throw NoPlayableStreamException("No audio Stream available")
         return SelectedStreams(video = null, audio = bestAudio)
     }
 
-    // A video-only Stream is silent, so it only counts when there is audio to pair it with.
-    val candidates = streams.filter { it.kind == MUXED || (it.kind == VIDEO_ONLY && bestAudio != null) }
+    val candidates = playableVideoStreams(streams)
     if (candidates.isEmpty()) throw NoPlayableStreamException("No playable Stream available")
 
     // Best first: higher resolution, then video-only over muxed, then higher bitrate.
@@ -70,3 +80,13 @@ fun selectStreams(streams: List<Stream>, preference: StreamPreference): Selected
 
     return SelectedStreams(video = video, audio = if (video.kind == VIDEO_ONLY) bestAudio else null)
 }
+
+/** The Streams with a picture that can play with sound. */
+private fun playableVideoStreams(streams: List<Stream>): List<Stream> {
+    // A video-only Stream is silent, so it only counts when there is audio to pair it with.
+    val hasAudio = originalAudioStreams(streams).isNotEmpty()
+    return streams.filter { it.kind == MUXED || (it.kind == VIDEO_ONLY && hasAudio) }
+}
+
+private fun originalAudioStreams(streams: List<Stream>): List<Stream> =
+    streams.filter { it.kind == AUDIO_ONLY && it.isOriginalAudio }

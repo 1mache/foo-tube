@@ -62,6 +62,16 @@ class PlaybackPreferenceTest {
         assertEquals(720, resolver.resolve("a").streams.video?.height)
     }
 
+    /** E.g. tapped again after bad internet broke it down, or to replay it once it finished. */
+    @Test
+    fun `playing the same Video again keeps the picked quality`() = runTest {
+        resolver.resolve("a")
+        resolver.changePreference(in360p)
+
+        assertEquals(360, resolver.resolve("a").streams.video?.height)
+        assertEquals(in360p, (resolver.state.value as PlaybackState.Ready).preference)
+    }
+
     /** The choice travels to the service as a Bundle, Android's format for data between processes. */
     @Test
     fun `a preference survives the trip to the service`() {

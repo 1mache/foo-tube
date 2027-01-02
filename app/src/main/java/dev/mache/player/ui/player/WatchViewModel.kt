@@ -3,6 +3,7 @@ package dev.mache.player.ui.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mache.player.domain.availableHeights
 import dev.mache.player.playback.PlaybackResolver
 import dev.mache.player.playback.PlaybackState
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,8 +25,18 @@ class WatchViewModel @Inject constructor(resolver: PlaybackResolver) : ViewModel
         .map { it.toUiState() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), resolver.state.value.toUiState())
 
-    /** What can be changed about how the Video plays. */
-    val options: StateFlow<WatchOptions> by lazy { TODO("step 5, feature 4") }
+    /** What can be changed about how the Video plays. Apart from [state], so a change redraws only its button. */
+    val options: StateFlow<WatchOptions> = resolver.state
+        .map { it.toOptions() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), resolver.state.value.toOptions())
+
+    private fun PlaybackState.toOptions(): WatchOptions = when (this) {
+        is PlaybackState.Ready -> WatchOptions(
+            qualities = availableHeights(playback.video.streams),
+            quality = playback.streams.video?.height,
+        )
+        else -> WatchOptions()
+    }
 
     private fun PlaybackState.toUiState(): WatchUiState = when (this) {
         PlaybackState.Idle, is PlaybackState.Loading -> WatchUiState.Loading

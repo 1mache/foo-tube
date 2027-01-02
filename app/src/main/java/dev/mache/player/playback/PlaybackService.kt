@@ -2,6 +2,7 @@ package dev.mache.player.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Bundle
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -17,13 +18,17 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import dev.mache.player.BuildConfig
 import dev.mache.player.MainActivity
 import dev.mache.player.data.extractor.VideoSource
+import dev.mache.player.domain.StreamPreference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -120,6 +125,32 @@ class PlaybackService : MediaSessionService() {
      */
     @OptIn(UnstableApi::class) // MediaSession.sendError and SessionError are "may change" APIs.
     private inner class ResolvingCallback : MediaSession.Callback {
+
+        /** Lets our own screen send [SET_PREFERENCE]. Other apps' controllers get the usual commands. */
+        override fun onConnectAsync(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): ListenableFuture<MediaSession.ConnectionResult> {
+            val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+            if (controller.packageName == packageName) {
+                result.setAvailableSessionCommands(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(SET_PREFERENCE).build(),
+                )
+            }
+            return Futures.immediateFuture(result.build())
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand != SET_PREFERENCE) return super.onCustomCommand(session, controller, customCommand, args)
+            changePreference(session.player, args.toStreamPreference())
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -130,11 +161,7 @@ class PlaybackService : MediaSessionService() {
                 try {
                     result.set(
                         mediaItems.map { item ->
-                            resolver.resolve(item.mediaId).also {
-                                linkSwapper.register(it)
-                                // Which Streams were picked: the first thing to check in a playback bug.
-                                if (BuildConfig.DEBUG) logResolved(it)
-                            }.toMediaItem()
+                            resolver.resolve(item.mediaId).toPlayableItem()
                         },
                     )
                 } catch (e: CancellationException) {
@@ -150,6 +177,22 @@ class PlaybackService : MediaSessionService() {
             }
             return result
         }
+    }
+
+    /** Plays the current Video from other Streams, at the same position. */
+    private fun changePreference(player: Player, preference: StreamPreference) {
+        // For a moment after a lookup the resolver is already at the new Video and the player isn't.
+        val resolvedId = (resolver.state.value as? PlaybackState.Ready)?.playback?.video?.id
+        if (resolvedId == null || resolvedId != player.currentMediaItem?.mediaId) return
+        resolver.changePreference(preference)?.let { player.swapCurrentItem(it.toPlayableItem()) }
+    }
+
+    /** The MediaItem for the player. Its links are registered, so refused ones get replaced. */
+    private fun ResolvedPlayback.toPlayableItem(): MediaItem {
+        linkSwapper.register(this)
+        // Which Streams were picked: the first thing to check in a playback bug.
+        if (BuildConfig.DEBUG) logResolved(this)
+        return toMediaItem()
     }
 
     /** Debug log line naming the Video and its picked Streams, e.g. to spot a wrong audio track. */

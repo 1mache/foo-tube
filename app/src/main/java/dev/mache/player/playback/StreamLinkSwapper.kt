@@ -65,11 +65,18 @@ internal class StreamLinkSwapper(
     // to be able to walk away from one that is still running.
     private val lookupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** Remembers which Video the links of [playback] belong to. Links never registered are never swapped. */
+    /**
+     * Remembers which Video the links of [playback] belong to. Links never registered are never swapped.
+     *
+     * Another quality of a Video usually shares its audio link. Then the new links found so far stay,
+     * and only the lookups start counting again.
+     */
     @Synchronized
     fun register(playback: ResolvedPlayback) {
-        val video = PlayingVideo(playback.video.id)
-        listOfNotNull(playback.streams.video, playback.streams.audio).forEach { videosByUrl[it.url] = video }
+        val urls = listOfNotNull(playback.streams.video, playback.streams.audio).map { it.url }
+        val video = urls.firstNotNullOfOrNull { videosByUrl[it] } ?: PlayingVideo(playback.video.id)
+        video.lookupsLeft = MAX_LOOKUPS
+        urls.forEach { videosByUrl[it] = video }
     }
 
     /** The link that now serves the file behind [originalUrl]: its latest replacement, or itself. */
