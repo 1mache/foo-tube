@@ -1,10 +1,16 @@
 package dev.mache.player.ui.player
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -102,6 +108,56 @@ class WatchScreenTest {
 
         assertEquals(listOf(360), picked)
         composeRule.onNodeWithText("1080p").assertDoesNotExist() // Picking closes the menu.
+    }
+
+    /** User story 9. */
+    @Test
+    fun audioOnlySwitchesOnAndOff() {
+        val switchedTo = mutableListOf<Boolean>()
+        var options by mutableStateOf(WatchOptions(qualities = listOf(720), quality = 720))
+        composeRule.setContent {
+            WatchScreen(
+                state = WatchUiState.Details(testVideo("1")),
+                player = null,
+                onPlay = {},
+                options = options,
+                onSetAudioOnly = { switchedTo += it },
+            )
+        }
+
+        composeRule.onNodeWithText("Audio only").assertIsNotSelected().performClick()
+        assertEquals(listOf(true), switchedTo)
+
+        // The screen shows what the service does, so the switch turns once the service has changed.
+        options = WatchOptions(qualities = listOf(720), quality = null, audioOnly = true)
+        composeRule.onNodeWithText("Audio only").assertIsSelected().performClick()
+        assertEquals(listOf(true, false), switchedTo)
+        composeRule.onNodeWithText("720p").assertDoesNotExist() // No picture, so no quality to pick.
+    }
+
+    @Test
+    fun audioOnlyIsHiddenWhenTheVideoCannotPlayThatWay() {
+        showWithPlayer(WatchOptions(canPlayAudioOnly = false))
+
+        composeRule.onNodeWithText("Audio only").assertDoesNotExist()
+    }
+
+    @Test
+    fun audioOnlyShowsTheThumbnailInsteadOfThePicture() {
+        showWithPlayer(WatchOptions(audioOnly = true))
+
+        composeRule.onNodeWithTag(ARTWORK_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun aVideoWithAPictureIsNotCoveredByItsThumbnail() {
+        showWithPlayer(WatchOptions(quality = 720))
+
+        composeRule.onNodeWithTag(ARTWORK_TAG).assertDoesNotExist()
+    }
+
+    private fun showWithPlayer(options: WatchOptions) = composeRule.setContent {
+        WatchScreen(WatchUiState.Details(testVideo("1")), player = FakeSpeedPlayer(), onPlay = {}, options = options)
     }
 
     @Test

@@ -71,6 +71,7 @@ fun WatchScreen(
     modifier: Modifier = Modifier,
     options: WatchOptions = WatchOptions(),
     onSelectQuality: (height: Int) -> Unit = {},
+    onSetAudioOnly: (Boolean) -> Unit = {},
 ) {
     if (state is WatchUiState.Error) {
         Box(modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {

@@ -3,6 +3,7 @@ package dev.mache.player.ui.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mache.player.domain.StreamPreference
 import dev.mache.player.domain.availableHeights
 import dev.mache.player.playback.PlaybackResolver
 import dev.mache.player.playback.PlaybackState
@@ -29,6 +30,9 @@ class WatchViewModel @Inject constructor(resolver: PlaybackResolver) : ViewModel
     val options: StateFlow<WatchOptions> = resolver.state
         .map { it.toOptions() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), resolver.state.value.toOptions())
+
+    /** The preference to play the current Video with, when audio-only is switched on or off. */
+    fun preferenceWithAudioOnly(audioOnly: Boolean): StreamPreference? = TODO("step 5, feature 6")
 
     private fun PlaybackState.toOptions(): WatchOptions = when (this) {
         is PlaybackState.Ready -> WatchOptions(

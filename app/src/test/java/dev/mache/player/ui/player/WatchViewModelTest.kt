@@ -6,6 +6,7 @@ import dev.mache.player.data.extractor.ExtractionError
 import dev.mache.player.domain.StreamPreference
 import dev.mache.player.playback.FakeVideoSource
 import dev.mache.player.playback.PlaybackResolver
+import dev.mache.player.playback.muxed
 import dev.mache.player.playback.streamsIn
 import dev.mache.player.playback.testVideo
 import kotlinx.coroutines.test.runTest
@@ -85,5 +86,49 @@ class WatchViewModelTest {
         WatchViewModel(resolver).options.test {
             assertEquals(480, expectMostRecentItem().quality)
         }
+    }
+
+    // --- Audio-only ---
+
+    @Test
+    fun `says when only the sound plays`() = runTest {
+        val resolver = PlaybackResolver(FakeVideoSource(testVideo("a")))
+        resolver.resolve("a")
+        resolver.changePreference(StreamPreference(maxHeight = 720, audioOnly = true))
+
+        WatchViewModel(resolver).options.test {
+            val options = expectMostRecentItem()
+            assertEquals(true, options.audioOnly)
+            assertEquals(null, options.quality)
+        }
+    }
+
+    @Test
+    fun `says when a Video can't play without its picture`() = runTest {
+        val resolver = PlaybackResolver(FakeVideoSource(testVideo("a", streams = listOf(muxed))))
+        resolver.resolve("a")
+
+        WatchViewModel(resolver).options.test {
+            assertEquals(false, expectMostRecentItem().canPlayAudioOnly)
+        }
+    }
+
+    @Test
+    fun `switching audio-only on and off keeps the picked quality`() = runTest {
+        val resolver = PlaybackResolver(FakeVideoSource(testVideo("a", streams = streamsIn(1080, 720, 360))))
+        val viewModel = WatchViewModel(resolver)
+        resolver.resolve("a")
+        resolver.changePreference(StreamPreference(maxHeight = 360))
+
+        val on = viewModel.preferenceWithAudioOnly(true)
+        assertEquals(StreamPreference(maxHeight = 360, audioOnly = true), on)
+        resolver.changePreference(on!!)
+
+        assertEquals(StreamPreference(maxHeight = 360, audioOnly = false), viewModel.preferenceWithAudioOnly(false))
+    }
+
+    @Test
+    fun `there is nothing to switch while no Video plays`() {
+        assertEquals(null, WatchViewModel(PlaybackResolver(FakeVideoSource())).preferenceWithAudioOnly(true))
     }
 }

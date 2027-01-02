@@ -72,6 +72,39 @@ class PlaybackPreferenceTest {
         assertEquals(in360p, (resolver.state.value as PlaybackState.Ready).preference)
     }
 
+    // --- Audio-only (user story 9) ---
+
+    @Test
+    fun `audio-only leaves out the picture, and the same sound carries on`() = runTest {
+        val before = resolver.resolve("a")
+
+        val changed = resolver.changePreference(StreamPreference(maxHeight = 720, audioOnly = true))
+
+        assertNull(changed?.streams?.video)
+        assertEquals(before.streams.audio, changed?.streams?.audio)
+        assertEquals(listOf("a"), source.lookups)
+    }
+
+    @Test
+    fun `the next Video after an audio-only one has a picture`() = runTest {
+        resolver.resolve("a")
+        resolver.changePreference(StreamPreference(maxHeight = 720, audioOnly = true))
+
+        assertEquals(720, resolver.resolve("b").streams.video?.height)
+    }
+
+    /** Sound and picture in one file: nothing to play alone. What plays must not be disturbed. */
+    @Test
+    fun `audio-only without a separate sound changes nothing`() = runTest {
+        val resolver = PlaybackResolver(FakeVideoSource(testVideo("a", streams = listOf(muxed))))
+        resolver.resolve("a")
+        val before = resolver.state.value
+
+        assertNull(resolver.changePreference(StreamPreference(maxHeight = 720, audioOnly = true)))
+
+        assertEquals(before, resolver.state.value)
+    }
+
     /** The choice travels to the service as a Bundle, Android's format for data between processes. */
     @Test
     fun `a preference survives the trip to the service`() {

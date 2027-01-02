@@ -22,6 +22,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.material3.Player
 import dev.mache.player.R
 
+/** Finds the picture shown in audio-only mode in tests: it has no text to look for. */
+const val ARTWORK_TAG = "artwork"
+
 /**
  * The player, filling the space it is given: video with Media3's default Compose controls (play/pause, seek bar, time).
  * Tapping the video shows or hides the controls. The activity owns the connection to the playback
