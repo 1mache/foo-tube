@@ -26,8 +26,9 @@ data class ResolvedPlayback(
 class PlaybackResolver(
     private val videoSource: VideoSource,
     private val preference: StreamPreference = DEFAULT_PREFERENCE,
-    private val now: () -> Instant = Instant::now,
+    now: () -> Instant = Instant::now,
 ) {
+    private val recentVideos = RecentVideos(now)
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
 
     /** The last Video asked for: loading, playing or failed. The watch screen shows this. */
@@ -48,25 +49,46 @@ class PlaybackResolver(
 
     /**
      * Loads the Video with platform ID [videoId] and picks its Streams for the preference.
-     * Called right before a Video plays, so Stream URLs (which expire after hours) are fresh.
+     * Called right before a Video plays, so Stream URLs (which expire after hours) are fresh enough:
+     * a Video opened within the last hour is not looked up again (see [RecentVideos]).
      *
      * @throws dev.mache.player.data.extractor.ExtractionError when loading fails.
      * @throws dev.mache.player.domain.NoPlayableStreamException when no Stream can play.
+     * @throws CancellationException when another Video was asked for meanwhile.
      */
     suspend fun resolve(videoId: String): ResolvedPlayback {
         val request = ++latestRequest
-        _state.value = PlaybackState.Loading(videoId)
         try {
-            val video = videoSource.getVideo(videoId)
+            val keptVideo = recentVideos.find(videoId)
+            val video = keptVideo ?: lookUp(videoId)
             val playback = ResolvedPlayback(video, selectStreams(video.streams, preference))
-            if (request == latestRequest) _state.value = PlaybackState.Ready(playback)
+            // Only once Streams were found, so retrying a Video without any asks the platform again.
+            // Not for a kept one: adding it again would make its links look new.
+            if (keptVideo == null) recentVideos.add(video)
+            // Returning it would put this Video in the player under the newer one's details.
+            if (request != latestRequest) throw CancellationException("A newer Video was asked for")
+            _state.value = PlaybackState.Ready(playback)
             return playback
         } catch (e: CancellationException) {
-            throw e // The service stopped, nothing went wrong with the Video.
+            throw e // The service stopped or a newer Video took over. Nothing went wrong with this one.
         } catch (e: Exception) {
             if (request == latestRequest) _state.value = PlaybackState.Failed(videoId, e)
             throw e
         }
+    }
+
+    /**
+     * Drops the kept copy of a Video, so opening it again looks it up. For when playback broke down:
+     * the kept Stream links may be the reason.
+     */
+    fun forget(videoId: String) {
+        recentVideos.remove(videoId)
+    }
+
+    /** Asks the platform, which takes a moment, so [state] says loading meanwhile. */
+    private suspend fun lookUp(videoId: String): Video {
+        _state.value = PlaybackState.Loading(videoId)
+        return videoSource.getVideo(videoId)
     }
 
     companion object {

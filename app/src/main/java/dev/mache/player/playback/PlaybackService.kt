@@ -7,6 +7,8 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
@@ -76,6 +78,11 @@ class PlaybackService : MediaSessionService() {
         // playback position and load errors, so freezes line up with the NetDebug download lines.
         // https://developer.android.com/media/media3/exoplayer/debug-logging
         if (BuildConfig.DEBUG) player.addAnalyticsListener(EventLogger())
+        player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                player.currentMediaItem?.let { resolver.forget(it.mediaId) }
+            }
+        })
         session = MediaSession.Builder(this, player)
             .setCallback(ResolvingCallback())
             .setSessionActivity(openAppIntent())

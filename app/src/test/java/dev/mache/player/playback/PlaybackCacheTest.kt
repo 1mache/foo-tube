@@ -85,6 +85,30 @@ class PlaybackCacheTest {
         assertTrue(resolver.state.value is PlaybackState.Ready)
     }
 
+    /** The platform sometimes leaves Streams out of an answer; retry must ask for a new one. */
+    @Test
+    fun `a Video without playable Streams is not kept`() = runTest {
+        val source = FakeVideoSource(testVideo("a", streams = emptyList()))
+        val resolver = PlaybackResolver(source)
+
+        repeat(2) { runCatching { resolver.resolve("a") } }
+
+        assertEquals(listOf("a", "a"), source.lookups)
+    }
+
+    /** Playback broke down, so the kept links may be dead. */
+    @Test
+    fun `a forgotten Video is looked up again`() = runTest {
+        resolver.resolve("a")
+        resolver.resolve("b")
+
+        resolver.forget("a")
+        resolver.resolve("a")
+        resolver.resolve("b")
+
+        assertEquals(listOf("a", "b", "a"), source.lookups)
+    }
+
     /** The service stops soon after playback does; reopening a Video then should still be instant. */
     @Test
     fun `survives the service stopping`() = runTest {

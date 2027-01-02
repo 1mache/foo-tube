@@ -2,7 +2,9 @@ package dev.mache.player.playback
 
 import dev.mache.player.data.extractor.ExtractionError
 import dev.mache.player.domain.NoPlayableStreamException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -83,6 +85,19 @@ class PlaybackStateTest {
         advanceUntilIdle()
 
         assertEquals("new", (resolver.state.value as PlaybackState.Ready).playback.video.id)
+    }
+
+    /** Or the service would hand the old Video to the player, under the new one's details. */
+    @Test
+    fun `an overtaken lookup is cancelled instead of returning its Video`() = runTest {
+        val source = FakeVideoSource(testVideo("slow"), testVideo("new"), latencyById = mapOf("slow" to 5_000))
+        val resolver = PlaybackResolver(source)
+        val overtaken = async { runCatching { resolver.resolve("slow") } }
+        runCurrent()
+
+        resolver.resolve("new")
+
+        assertTrue(overtaken.await().exceptionOrNull() is CancellationException)
     }
 
     @Test

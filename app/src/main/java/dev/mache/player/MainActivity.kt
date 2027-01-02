@@ -15,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -23,6 +22,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.mache.player.playback.PlaybackResolver
 import dev.mache.player.playback.PlaybackService
 import dev.mache.player.playback.PlaybackState
+import dev.mache.player.playback.playVideo
 import dev.mache.player.ui.FooTubeApp
 import dev.mache.player.ui.player.WatchViewModel
 import dev.mache.player.ui.search.SearchViewModel
@@ -119,18 +119,12 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Plays the tapped Video and shows the player. The MediaItem carries only the ID; the service
-     * turns it into Stream URLs (PlaybackService.ResolvingCallback).
+     * Plays the tapped Video and shows the player.
      * ponytail: ignores taps before the service connects (a split second after launch).
      */
     private fun play(videoId: String) {
         val player = controller ?: return
-        // Stop the old Video now. The new one replaces it only once it's looked up, so until then, or
-        // for good if the lookup fails, the old one would play on behind the new one's screen.
-        player.clearMediaItems()
-        player.setMediaItem(MediaItem.Builder().setMediaId(videoId).build())
-        player.prepare()
-        player.play()
+        player.playVideo(videoId)
         showPlayer = true
     }
 
